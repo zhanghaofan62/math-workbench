@@ -1,0 +1,32 @@
+/* 讲义页面（指定题目 / 知识点打磨 / 备课台）复用模块二题卡渲染时的最小样式。
+   选项栅格、题末配图与行内公式的 HTML 由 static/js/question-render.js 生成，
+   列数由 Tailwind 的 grid-cols-* 类决定；这里只补 app.css 里与题卡相关的基础规则。 */
+.choices-grid {
+    clear: both;
+    align-items: first baseline !important;
+    grid-template-columns: repeat(var(--choices-columns, 4), minmax(0, 1fr)) !important;
+    width: 100%;
+    min-width: 0;
+}
+.choices-grid > div {
+    align-items: first baseline !important;
+    min-height: 1.75rem;
+    min-width: 0;
+    max-width: 100%;
+}
+.choices-grid .choices-content {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+}
+.choices-grid .choices-content > .katex { white-space: nowrap; }
+.choices-grid .choices-label { color: inherit; }
+.katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.5rem 0; }
+.katex { position: relative; }
+
+/* 窄面板（题库选题、指定题目列表）里配图小一点，避免把题目挤成一屏 */
+.hq-compact img { max-height: 130px !important; }
+.hq-compact .paper-figure-image { max-height: 130px !important; }

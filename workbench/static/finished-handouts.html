@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<link rel="stylesheet" href="/static/css/local-base.css">
+<script src="/static/js/local-math.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>模块八：成品讲义</title>
+<link rel="icon" type="image/svg+xml" href="/static/workbench-symbol.svg">
+
+
+
+<script src="/static/lib/katex/katex.min.js"></script>
+<script src="/static/js/katex-math-guard.js"></script>
+
+<script src="/static/lib/dompurify/purify.min.js"></script>
+<link rel="stylesheet" href="/static/css/handout-mobile.css">
+<style>
+  :root { --brand: #8B5CF6; --brand-deep: #6D28D9; }
+  body { background: #F8F6FF; font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+  .brand-bg { background: var(--brand); }
+  .card { background: #fff; border-radius: .75rem; box-shadow: 0 1px 3px rgba(15,23,42,.06); transition: all .15s; }
+  .card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(139,92,246,.14); }
+  .term-tab { border: 1px solid #E9D5FF; color: #6D28D9; background: #fff; }
+  .term-tab.active { background: var(--brand); border-color: var(--brand); color: #fff; box-shadow: 0 4px 14px rgba(139,92,246,.28); }
+  .drawer { transition: transform .22s ease; }
+  .drawer-hidden { transform: translateX(105%); }
+  .md-body { font-size: 15px; line-height: 1.85; color: #1F2937; }
+  .md-body h1 { font-size: 1.45rem; font-weight: 700; margin: 1.4rem 0 .7rem; color: #4C1D95; border-bottom: 2px solid #EDE9FE; padding-bottom: .35rem; }
+  .md-body h2 { font-size: 1.2rem; font-weight: 700; margin: 1.2rem 0 .6rem; color: #5B21B6; }
+  .md-body h3 { font-size: 1.05rem; font-weight: 600; margin: 1rem 0 .5rem; }
+  .md-body h4 { font-size: 1rem; font-weight: 600; margin: .9rem 0 .4rem; color: #6D28D9; }
+  .md-body p { margin: .45rem 0; }
+  .md-body img { max-width: 100%; height: auto; border-radius: .35rem; }
+  .md-body strong { color: #111827; }
+  .work-lines { border-bottom: 1px dashed #CBD5E1; height: 1.9rem; margin: .35rem 0; }
+  .katex-display { overflow-x: auto; overflow-y: hidden; padding: .2rem 0; }
+</style>
+</head>
+<body class="min-h-screen">
+<header class="brand-bg text-white">
+  <div class="max-w-7xl mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <i class="fas fa-box-archive text-xl"></i>
+      <div>
+        <h1 class="text-lg font-semibold tracking-wide">模块八：成品讲义</h1>
+        <p class="text-xs text-violet-100">按册次归档的现成讲义与试卷 · 不对应知识点、不分难度</p>
+      </div>
+    </div>
+    <nav class="flex items-center gap-2 text-sm">
+      <a href="/handout-home" class="px-3 py-1.5 rounded-md bg-white/10 hover:bg-white/20">← 模块六</a>
+      <a href="/handout-library" class="px-3 py-1.5 rounded-md bg-white/10 hover:bg-white/20">讲义库</a>
+      <a href="/" class="px-3 py-1.5 rounded-md bg-white/10 hover:bg-white/20">题库首页</a>
+    </nav>
+  </div>
+</header>
+
+<main class="max-w-7xl mx-auto px-6 py-6">
+  <div id="termTabs" class="flex flex-wrap gap-2 mb-4" role="tablist" aria-label="册次"></div>
+  <div class="flex flex-wrap items-center gap-3 mb-6 text-sm">
+    <label class="relative flex-1 min-w-[240px] max-w-md">
+      <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+      <input id="search" type="search" autocomplete="off" placeholder="搜索当前册次的讲义 / 试卷标题"
+             class="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-violet-200 focus:border-violet-400">
+    </label>
+    <span id="summary" class="text-slate-500"></span>
+    <button id="reload" class="px-3 py-2 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">
+      <i class="fas fa-rotate-right mr-1"></i>刷新
+    </button>
+  </div>
+
+  <section class="mb-8">
+    <div class="flex items-baseline gap-3 mb-3">
+      <h2 class="text-base font-semibold text-slate-800"><i class="fas fa-book-open text-violet-600 mr-2"></i>讲义块</h2>
+      <span class="text-xs text-slate-400">只放知识点 / 题型讲义，不含试卷</span>
+      <span id="handoutCount" class="text-xs text-violet-600"></span>
+    </div>
+    <div id="handoutGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+  </section>
+
+  <section>
+    <div class="flex items-baseline gap-3 mb-3">
+      <h2 class="text-base font-semibold text-slate-800"><i class="fas fa-file-lines text-violet-600 mr-2"></i>试卷块</h2>
+      <span class="text-xs text-slate-400">只放单元检测 / 期中 / 月考 / 模拟卷</span>
+      <span id="examCount" class="text-xs text-violet-600"></span>
+    </div>
+    <div id="examGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+  </section>
+</main>
+
+<div id="drawer" class="drawer drawer-hidden fixed top-0 right-0 h-full w-full max-w-4xl bg-white shadow-2xl z-40 flex flex-col">
+  <div class="px-5 py-4 border-b border-slate-100 flex items-start justify-between gap-3">
+    <div>
+      <h3 id="drawerTitle" class="text-base font-semibold text-slate-800">讲义预览</h3>
+      <p id="drawerMeta" class="text-xs text-slate-400 mt-1"></p>
+    </div>
+    <button onclick="closeDrawer()" class="px-3 py-1.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-600 text-sm">关闭</button>
+  </div>
+  <div class="px-5 py-3 border-b border-slate-100 flex flex-wrap items-center gap-2 text-sm">
+    <button id="btnStudent" onclick="switchVersion('student')" class="px-3 py-1.5 rounded-md bg-violet-600 text-white">学生版</button>
+    <button id="btnTeacher" onclick="switchVersion('teacher')" class="px-3 py-1.5 rounded-md bg-slate-100 text-slate-600">教师版</button>
+    <a id="btnDocx" href="#" class="px-3 py-1.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200"><i class="fas fa-download mr-1"></i>下载 Word</a>
+    <span class="flex-1"></span>
+    <select id="reTerm" class="border border-slate-200 rounded-md px-2 py-1.5 text-xs"></select>
+    <select id="reBucket" class="border border-slate-200 rounded-md px-2 py-1.5 text-xs">
+      <option value="handout">讲义块</option><option value="exam">试卷块</option>
+    </select>
+    <button onclick="saveClassify()" class="px-3 py-1.5 rounded-md bg-slate-100 text-slate-600 text-xs">保存归档</button>
+  </div>
+  <div id="drawerBody" class="flex-1 overflow-y-auto px-6 py-5 md-body"></div>
+  <p id="drawerStatus" class="px-5 py-2 text-xs text-emerald-600 border-t border-slate-100"></p>
+</div>
+<div id="mask" onclick="closeDrawer()" class="hidden fixed inset-0 bg-slate-900/30 z-30"></div>
+
+<script>
+'use strict';
+const TERMS = ['六上', '六下', '七上', '七下', '八上', '八下', '九上', '九下'];
+const TERM_LABELS = {
+  '六上': '六年级上册', '六下': '六年级下册', '七上': '七年级上册', '七下': '七年级下册',
+  '八上': '八年级上册', '八下': '八年级下册', '九上': '九年级上册', '九下': '九年级下册'
+};
+let OVERVIEW = [];
+let ITEMS = [];
+let CURRENT = localStorage.getItem('finished_handout_term') || '六上';
+if (TERMS.indexOf(CURRENT) < 0) CURRENT = '六上';
+let DRAWER_ITEM = null;
+let VERSION = 'student';
+let SEARCH_TIMER = null;
+
+function esc(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+async function api(path, options) {
+  const response = await fetch(path, Object.assign({ headers: {} }, options || {}));
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.detail || ('请求失败 ' + response.status));
+  return data;
+}
+
+function renderTabs() {
+  const root = document.getElementById('termTabs');
+  root.innerHTML = OVERVIEW.map(item =>
+    '<button type="button" role="tab" data-term="' + esc(item.term) + '" ' +
+    'aria-selected="' + (item.term === CURRENT) + '" ' +
+    'class="term-tab ' + (item.term === CURRENT ? 'active' : '') + ' px-4 py-2 rounded-lg text-sm font-semibold text-left">' +
+    '<span class="block">' + esc(item.label) + '</span>' +
+    '<span class="block text-[11px] font-normal opacity-80 mt-0.5">讲义 ' + item.handout + ' · 试卷 ' + item.exam + ' · ' + item.questions + ' 题</span>' +
+    '</button>'
+  ).join('');
+  root.querySelectorAll('[data-term]').forEach(button => {
+    button.addEventListener('click', () => setTerm(button.getAttribute('data-term')));
+  });
+}
+
+function statusBadge(item) {
+  if (item.status === 'ok') return '<span class="text-[11px] px-2 py-0.5 rounded bg-emerald-50 text-emerald-700">已转换</span>';
+  if (item.status === 'empty') return '<span class="text-[11px] px-2 py-0.5 rounded bg-amber-50 text-amber-700">仅原文件</span>';
+  return '<span class="text-[11px] px-2 py-0.5 rounded bg-rose-50 text-rose-700">' + esc(item.status) + '</span>';
+}
+
+function cardHtml(item) {
+  const hasMd = item.has_student_md || item.has_teacher_md;
+  const originals = (item.originals || []).map(name =>
+    '<a class="text-xs text-slate-500 hover:text-violet-600 underline" target="_blank" rel="noopener" href="' +
+    '/api/finished-handouts/' + item.id + '/download?version=original&name=' + encodeURIComponent(name) + '">' +
+    esc(name.replace(/^source_\d+_/, '').replace(/\.docx$/, '')) + '（原文件）</a>'
+  ).join('<br>');
+  return '<article class="card p-4 flex flex-col gap-2">' +
+    '<div class="flex items-start justify-between gap-2">' +
+      '<h3 class="text-sm font-semibold text-slate-800 leading-snug flex-1">' + esc(item.title) + '</h3>' + statusBadge(item) +
+    '</div>' +
+    '<p class="text-[11px] text-slate-400 line-clamp-2" title="' + esc(item.folder_name) + '">' + esc(item.series) + '</p>' +
+    '<div class="flex items-center gap-3 text-xs text-slate-500">' +
+      '<span><i class="fas fa-list-ol mr-1"></i>' + item.question_count + ' 题</span>' +
+      '<span>' + esc(item.term_label) + '</span>' +
+      '<span>' + esc(item.bucket_label) + '块</span>' +
+    '</div>' +
+    '<div class="flex flex-wrap gap-2 mt-1">' +
+      '<a class="px-2.5 py-1.5 rounded-md bg-violet-600 text-white text-xs" href="/handout-prep?finished_id=' + encodeURIComponent(item.id) + '">备课</a>' +
+      (hasMd
+        ? '<button onclick="openPreview(' + item.id + ',\'student\')" class="px-2.5 py-1.5 rounded-md bg-violet-50 text-violet-700 text-xs hover:bg-violet-100"><i class="fas fa-eye mr-1"></i>预览</button>'
+        : '') +
+      (item.has_student_docx
+        ? '<a class="px-2.5 py-1.5 rounded-md bg-slate-50 text-slate-600 text-xs hover:bg-slate-100" href="/api/finished-handouts/' + item.id + '/download?version=student"><i class="fas fa-download mr-1"></i>学生版</a>'
+        : '') +
+      (item.has_teacher_docx
+        ? '<a class="px-2.5 py-1.5 rounded-md bg-slate-50 text-slate-600 text-xs hover:bg-slate-100" href="/api/finished-handouts/' + item.id + '/download?version=teacher"><i class="fas fa-download mr-1"></i>教师版</a>'
+        : '') +
+    '</div>' +
+    (originals ? '<div class="border-t border-slate-100 pt-2 mt-1">' + originals + '</div>' : '') +
+    (hasMd ? '' : '<p class="text-[11px] text-amber-600">' + esc(item.note || '该讲次未完成文本转换') + '</p>') +
+  '</article>';
+}
+
+function renderBlocks() {
+  const query = document.getElementById('search').value.trim().toLowerCase();
+  const matched = query
+    ? ITEMS.filter(item => (item.title + ' ' + item.folder_name).toLowerCase().indexOf(query) >= 0)
+    : ITEMS;
+  const handouts = matched.filter(item => item.bucket === 'handout');
+  const exams = matched.filter(item => item.bucket === 'exam');
+  document.getElementById('handoutGrid').innerHTML = handouts.length
+    ? handouts.map(cardHtml).join('')
+    : '<p class="col-span-full text-sm text-slate-400 bg-white rounded-lg p-6 text-center">这个册次还没有讲义</p>';
+  document.getElementById('examGrid').innerHTML = exams.length
+    ? exams.map(cardHtml).join('')
+    : '<p class="col-span-full text-sm text-slate-400 bg-white rounded-lg p-6 text-center">这个册次还没有试卷</p>';
+  document.getElementById('handoutCount').textContent = '（' + handouts.length + ' 份）';
+  document.getElementById('examCount').textContent = '（' + exams.length + ' 份）';
+  const term = OVERVIEW.find(item => item.term === CURRENT) || { questions: 0 };
+  document.getElementById('summary').textContent =
+    TERM_LABELS[CURRENT] + ' · 共 ' + ITEMS.length + ' 份 / ' + term.questions + ' 题';
+}
+
+async function loadAll() {
+  try {
+    const overview = await api('/api/finished-handouts/overview');
+    OVERVIEW = overview.terms || [];
+    const data = await api('/api/finished-handouts?grade_term=' + encodeURIComponent(CURRENT));
+    ITEMS = data.items || [];
+    renderTabs();
+    renderBlocks();
+  } catch (error) {
+    document.getElementById('summary').textContent = '加载失败：' + error.message;
+  }
+}
+
+function setTerm(term) {
+  if (TERMS.indexOf(term) < 0) return;
+  CURRENT = term;
+  localStorage.setItem('finished_handout_term', term);
+  document.getElementById('search').value = '';
+  void loadAll();
+}
+
+// 把讲义 Markdown 里的 Pandoc 指令、作答留白、公式和图片改写成可预览的 HTML。
+function renderMarkdown(markdown) {
+  let text = String(markdown || '');
+  text = text.replace(/^:::\s*\{[^}]*\}\s*$/gm, '').replace(/^:::\s*$/gm, '');
+  // Pandoc 图片属性 `{width=13.5cm}`：浏览器不认识，留着会当成正文文字
+  text = text.replace(/\{\s*(?:width|height)=[^}]*\}/g, '');
+  text = text.replace(/@@WORK:(\d+)@@/g, function (_, count) {
+    const lines = Math.max(1, Math.min(12, parseInt(count, 10) || 1));
+    return Array(lines + 1).join('<div class="work-lines"></div>');
+  });
+  const math = [];
+  text = text.replace(/\$\$[\s\S]+?\$\$|\$[^$\n]+?\$/g, function (hit) {
+    math.push(hit);
+    return '%%MATH' + (math.length - 1) + '%%';
+  });
+  text = text.replace(/\]\(assets\/figs\//g, '](/api/finished-handouts/asset?path=assets/figs/');
+  let html = window.marked ? window.marked.parse(text) : '<pre>' + esc(text) + '</pre>';
+  html = html.replace(/%%MATH(\d+)%%/g, function (_, index) {
+    const raw = math[parseInt(index, 10)] || '';
+    const display = raw.slice(0, 2) === '$$';
+    const source = display ? raw.slice(2, -2) : raw.slice(1, -1);
+    try {
+      return window.katex.renderToString(source, { displayMode: display, throwOnError: false });
+    } catch (error) {
+      return esc(raw);
+    }
+  });
+  return window.DOMPurify ? window.DOMPurify.sanitize(html) : String(html).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+async function openPreview(itemId, version) {
+  DRAWER_ITEM = ITEMS.find(item => item.id === itemId) || null;
+  VERSION = version || 'student';
+  document.getElementById('drawer').classList.remove('drawer-hidden');
+  document.getElementById('mask').classList.remove('hidden');
+  document.getElementById('drawerStatus').textContent = '';
+  document.getElementById('drawerTitle').textContent = DRAWER_ITEM ? DRAWER_ITEM.title : '讲义预览';
+  document.getElementById('drawerMeta').textContent = DRAWER_ITEM
+    ? DRAWER_ITEM.term_label + ' · ' + DRAWER_ITEM.bucket_label + '块 · ' + DRAWER_ITEM.question_count + ' 题'
+    : '';
+  document.getElementById('reTerm').innerHTML = TERMS.map(term =>
+    '<option value="' + term + '">' + TERM_LABELS[term] + '</option>').join('');
+  if (DRAWER_ITEM) {
+    document.getElementById('reTerm').value = DRAWER_ITEM.grade_term;
+    document.getElementById('reBucket').value = DRAWER_ITEM.bucket;
+  }
+  await loadContent();
+}
+
+async function loadContent() {
+  if (!DRAWER_ITEM) return;
+  const body = document.getElementById('drawerBody');
+  body.innerHTML = '<p class="text-slate-400 text-sm">正在渲染…</p>';
+  document.getElementById('btnStudent').className = 'px-3 py-1.5 rounded-md ' + (VERSION === 'student' ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-600');
+  document.getElementById('btnTeacher').className = 'px-3 py-1.5 rounded-md ' + (VERSION === 'teacher' ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-600');
+  document.getElementById('btnDocx').href = '/api/finished-handouts/' + DRAWER_ITEM.id + '/download?version=' + VERSION;
+  try {
+    const data = await api('/api/finished-handouts/' + DRAWER_ITEM.id + '/content?version=' + VERSION);
+    body.innerHTML = renderMarkdown(data.markdown);
+  } catch (error) {
+    body.innerHTML = '<p class="text-sm text-amber-700">这一版没有可预览的正文：' + esc(error.message) + '。可下载源 Word 查看。</p>';
+  }
+}
+
+function switchVersion(version) {
+  VERSION = version === 'teacher' ? 'teacher' : 'student';
+  void loadContent();
+}
+
+function closeDrawer() {
+  document.getElementById('drawer').classList.add('drawer-hidden');
+  document.getElementById('mask').classList.add('hidden');
+  DRAWER_ITEM = null;
+}
+
+async function saveClassify() {
+  if (!DRAWER_ITEM) return;
+  const payload = {
+    grade_term: document.getElementById('reTerm').value,
+    bucket: document.getElementById('reBucket').value
+  };
+  try {
+    await api('/api/finished-handouts/' + DRAWER_ITEM.id, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Local-Token': localStorage.getItem('local_token') || window.__localToken || ''
+      },
+      body: JSON.stringify(payload)
+    });
+    document.getElementById('drawerStatus').textContent = '归档已更新，刷新后按新册次显示';
+    closeDrawer();
+    await loadAll();
+  } catch (error) {
+    document.getElementById('drawerStatus').textContent = '保存失败：' + error.message;
+  }
+}
+
+document.getElementById('search').addEventListener('input', () => {
+  clearTimeout(SEARCH_TIMER);
+  SEARCH_TIMER = setTimeout(renderBlocks, 180);
+});
+document.getElementById('reload').addEventListener('click', () => { void loadAll(); });
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && DRAWER_ITEM) closeDrawer();
+});
+void loadAll();
+</script>
+</body>
+</html>

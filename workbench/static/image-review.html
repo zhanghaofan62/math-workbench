@@ -1,0 +1,1894 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<link rel="stylesheet" href="/static/css/local-base.css">
+<script src="/static/js/local-math.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>题目格式问题处理</title>
+
+<style>
+  :root {
+    --bg: #f8f6ff;
+    --card: #ffffff;
+    --ink: #1f2937;
+    --muted: #6b7280;
+    --line: #e5e7eb;
+    --brand: #7c3aed;
+    --danger: #e11d48;
+    --danger-soft: #fff1f2;
+    --keep: #059669;
+    --keep-soft: #ecfdf5;
+    --warn: #b45309;
+    --warn-soft: #fffbeb;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    line-height: 1.65;
+  }
+  .topbar {
+    position: sticky; top: 0; z-index: 20;
+    display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+    padding: 14px 24px 10px;
+    background: rgba(255, 255, 255, .94);
+    border-bottom: 1px solid var(--line);
+    backdrop-filter: blur(8px);
+  }
+  h1 { margin: 0; font-size: 20px; letter-spacing: .01em; }
+  .sub { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+  .sub b { color: var(--ink); }
+  .sub .keep-n { color: var(--keep); }
+  .sub .del-n { color: var(--danger); }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .btn {
+    appearance: none; border: 1px solid var(--line); background: #fff; color: var(--ink);
+    padding: 8px 14px; border-radius: 10px; font-size: 13px; font-weight: 600;
+    cursor: pointer; transition: .15s ease;
+  }
+  .btn:hover { border-color: #c4b5fd; background: #faf5ff; }
+  .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .btn.primary:hover { background: #6d28d9; }
+  .btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+  .btn.danger:hover { background: #be123c; }
+  .btn:disabled { opacity: .55; cursor: not-allowed; }
+  .btn.small { padding: 4px 10px; font-size: 12px; border-radius: 8px; }
+  .btn.small.ok { color: #047857; border-color: #a7f3d0; background: #ecfdf5; }
+  .btn.small.warn { color: #b45309; border-color: #fde68a; background: #fffbeb; }
+  .select {
+    border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px;
+    font-size: 13px; background: #fff; color: var(--ink);
+  }
+  .tabs {
+    flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    overflow-x: auto; padding: 4px 0 2px;
+    scrollbar-width: thin;
+  }
+  .tab {
+    flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px;
+    border: 1px solid var(--line); background: #fff; color: #4b5563;
+    padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    cursor: pointer; white-space: nowrap; transition: .15s ease;
+  }
+  .tab:hover { border-color: #c4b5fd; background: #faf5ff; }
+  .tab .n {
+    min-width: 22px; padding: 0 6px; border-radius: 999px; background: #f3f4f6;
+    color: #4b5563; font-size: 11px; text-align: center;
+  }
+  .tab.active { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .tab.active .n { background: rgba(255, 255, 255, .24); color: #fff; }
+  .tab.empty-tab:not(.active) { color: #9ca3af; }
+  .tab.empty-tab:not(.active) .n { background: #f9fafb; color: #9ca3af; }
+  .tab-sep { flex: 0 0 auto; width: 1px; height: 22px; background: var(--line); margin: 0 2px; }
+  main { max-width: 1440px; margin: 0 auto; padding: 16px 24px 130px; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 14px; padding: 14px 16px 16px; position: relative;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+    transition: border-color .15s ease, box-shadow .15s ease;
+    min-width: 0;
+  }
+  .card.unchecked { border-left: 4px solid var(--danger); background: linear-gradient(90deg, var(--danger-soft), #fff 34%); }
+  .card.checked { border-left: 4px solid var(--keep); background: linear-gradient(90deg, var(--keep-soft), #fff 34%); }
+  .card-head { display: flex; align-items: flex-start; gap: 10px; }
+  .keep-toggle { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; flex-shrink: 0; }
+  .keep-toggle input { width: 18px; height: 18px; accent-color: var(--keep); cursor: pointer; }
+  .keep-toggle span { font-size: 12px; font-weight: 700; color: var(--muted); }
+  .card.checked .keep-toggle span { color: var(--keep); }
+  .card.unchecked .keep-toggle span { color: var(--danger); }
+  .meta { flex: 1; min-width: 0; }
+  .badges { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .badge {
+    display: inline-block; padding: 1px 8px; border-radius: 999px;
+    font-size: 11px; font-weight: 700; background: #f3f4f6; color: #4b5563;
+  }
+  .badge.seq { background: #ede9fe; color: #6d28d9; }
+  .badge.src { background: #f5f3ff; color: #6d28d9; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .badge.err { background: var(--warn-soft); color: var(--warn); }
+  .badge.report-type { background: #fff1f2; color: #be123c; }
+  .badge.status { background: #f0f9ff; color: #0369a1; }
+  .edit-link { font-size: 11px; font-weight: 700; color: var(--brand); text-decoration: none; white-space: nowrap; }
+  .edit-link:hover { text-decoration: underline; }
+  .meta .edit-link { display: inline-block; margin-top: 6px; }
+  .content {
+    margin-top: 10px; padding: 10px 12px; border: 1px solid #f1f5f9; border-radius: 10px;
+    background: #fcfcfe; font-size: 14px; max-height: 320px; overflow: auto;
+  }
+  .content p { margin: 0 0 6px; }
+  .content img { max-width: 100%; }
+  .details { margin-top: 10px; display: flex; flex-direction: column; gap: 5px; }
+  .detail {
+    margin: 0; padding: 5px 9px; border-radius: 8px; font-size: 12px; font-weight: 600;
+    color: #b91c1c; background: var(--danger-soft); border: 1px solid #fecdd3;
+  }
+  .imgs { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 10px; }
+  .thumb {
+    width: 132px; height: 108px; border: 1px solid var(--line); border-radius: 10px;
+    background: #fff; display: flex; align-items: center; justify-content: center;
+    overflow: hidden; cursor: zoom-in; padding: 4px;
+  }
+  .thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .owner-note { font-size: 11px; color: #7c3aed; font-weight: 700; margin: 6px 0 0; }
+  .thumb-note { font-size: 11px; color: var(--danger); font-weight: 700; margin: 8px 0 0; }
+  .report {
+    margin-top: 10px; padding: 9px 11px; border: 1px solid #fecdd3;
+    border-radius: 10px; background: #fff7f8;
+  }
+  .report + .report { margin-top: 6px; }
+  .report-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .report-desc { margin: 6px 0 0; font-size: 12px; color: #7f1d1d; white-space: pre-wrap; }
+  .report-meta { font-size: 11px; color: var(--muted); }
+  .report-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .empty { padding: 70px 20px; text-align: center; color: var(--muted); }
+  .empty h2 { color: var(--ink); }
+  .pager { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; margin-top: 20px; }
+  .pager .page-btn {
+    min-width: 34px; height: 34px; padding: 0 10px; border-radius: 9px;
+    border: 1px solid var(--line); background: #fff; color: var(--ink);
+    font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .pager .page-btn.active { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .pager .page-btn:disabled { opacity: .5; cursor: not-allowed; }
+  .pager .page-info { font-size: 12px; color: var(--muted); margin-left: 6px; }
+  .footer {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
+    display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+    padding: 12px 24px; background: rgba(255,255,255,.96); border-top: 1px solid var(--line);
+    box-shadow: 0 -6px 20px rgba(15, 23, 42, .06); backdrop-filter: blur(8px);
+  }
+  .footer .counts { font-size: 13px; color: var(--muted); }
+  .footer .counts b { font-size: 15px; }
+  .footer .keep-n { color: var(--keep); }
+  .footer .del-n { color: var(--danger); }
+  .toast {
+    position: fixed; left: 50%; bottom: 86px; transform: translateX(-50%) translateY(12px);
+    background: #111827; color: #fff; padding: 10px 18px; border-radius: 10px;
+    font-size: 13px; opacity: 0; pointer-events: none; transition: .2s ease; z-index: 40;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .lightbox {
+    position: fixed; inset: 0; background: rgba(15, 23, 42, .82); z-index: 50;
+    display: none; align-items: center; justify-content: center; padding: 30px; cursor: zoom-out;
+  }
+  .lightbox.show { display: flex; }
+  .lightbox img { max-width: 94vw; max-height: 92vh; background: #fff; border-radius: 8px; }
+  .error-box { margin: 60px auto; max-width: 520px; text-align: center; }
+  .error-box p { color: var(--danger); }
+
+  /* 重录对比视图：只占同一个页面的一个分类 */
+  .rc-panel {
+    background: #fff; border: 1px solid var(--line); border-radius: 14px;
+    padding: 12px 14px 14px; margin-bottom: 16px;
+  }
+  .rc-stats { display: flex; flex-wrap: wrap; gap: 10px; }
+  .rc-stat {
+    min-width: 96px; padding: 6px 10px; background: #fbfcff;
+    border: 1px solid var(--line); border-radius: 10px; text-align: center;
+  }
+  .rc-stat b { display: block; font-size: 17px; line-height: 1.2; }
+  .rc-stat span { font-size: 11px; color: var(--muted); }
+  .rc-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  .rc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .rc-chip {
+    border: 1px solid var(--line); background: #fff; color: var(--ink);
+    border-radius: 999px; padding: 4px 11px; font-size: 12px; cursor: pointer;
+  }
+  .rc-chip[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .rc-chip em { font-style: normal; opacity: .75; margin-left: 4px; }
+  .rc-input { border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; font-size: 13px; background: #fff; }
+  .rc-input.grow { flex: 1 1 220px; min-width: 180px; }
+  .rc-label { font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+  .rc-hint { margin: 8px 0 0; font-size: 12px; color: var(--muted); line-height: 1.75; }
+  .pair {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0;
+    border: 1px solid #f1f5f9; border-radius: 12px; overflow: hidden; margin-top: 10px;
+  }
+  @media (max-width: 900px) { .pair { grid-template-columns: 1fr; } .side + .side { border-left: 0 !important; border-top: 1px dashed var(--line); } }
+  .side { padding: 10px 12px 12px; min-width: 0; overflow: hidden; background: #fcfcfe; }
+  .side + .side { border-left: 1px dashed var(--line); }
+  .side-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
+  .side-head b { font-size: 12px; }
+  .side-head.old b { color: #b91c1c; }
+  .side-head.new b { color: var(--keep); }
+  .side-head span { font-size: 11px; color: var(--muted); }
+  .src-line { font-size: 12px; color: var(--muted); margin-bottom: 6px; word-break: break-all; }
+  .src-line code { background: #f1f5f9; border-radius: 4px; padding: 1px 5px; }
+  .part-label {
+    font-size: 11px; font-weight: 600; letter-spacing: .04em; color: #475569;
+    background: #eef2f7; border-radius: 5px; padding: 2px 8px; display: inline-block; margin: 4px 0 6px;
+  }
+  .rc-thumbs { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 8px; }
+  .rc-thumb {
+    position: relative; display: inline-flex; flex-direction: column; border: 1px solid var(--line);
+    border-radius: 8px; overflow: hidden; background: #fff; cursor: zoom-in; max-width: 148px;
+  }
+  .rc-thumb img { display: block; max-width: 148px; max-height: 110px; object-fit: contain; background: #fff; }
+  .rc-thumb .cap {
+    font-size: 10px; color: var(--muted); padding: 2px 5px; border-top: 1px solid var(--line);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 148px;
+  }
+  .rc-thumb.removed { border-color: #fca5a5; box-shadow: inset 0 0 0 2px #fee2e2; }
+  .rc-thumb.added { border-color: #6ee7b7; box-shadow: inset 0 0 0 2px #d1fae5; }
+  .rc-thumb .flag {
+    position: absolute; top: 3px; right: 3px; font-size: 10px; padding: 1px 5px; border-radius: 4px;
+    background: rgba(255, 255, 255, .92);
+  }
+  .rc-thumb.removed .flag { color: var(--danger); }
+  .rc-thumb.added .flag { color: var(--keep); }
+  .rc-thumb .cap em { font-style: normal; color: var(--keep); }
+  .rc-body {
+    font-size: 13px; line-height: 1.75; color: #1e293b; max-height: 280px; overflow: auto;
+    white-space: pre-wrap; word-break: break-word; padding-right: 4px;
+  }
+  .rc-body.answer { background: #fbfdff; border: 1px dashed #dbe6f3; border-radius: 8px; padding: 6px 8px; }
+  .rc-body .katex { font-size: 1.02em; }
+  .rc-table { border-collapse: collapse; margin: 6px 0 10px; font-size: 13px; }
+  .rc-table td { border: 1px solid #cbd5e1; padding: 4px 8px; vertical-align: middle; }
+  .rc-inline-img {
+    max-height: 64px; max-width: 100%; vertical-align: middle;
+    border: 1px solid #e2e8f0; border-radius: 4px; padding: 1px; background: #fff;
+  }
+  .notes { margin-top: 10px; padding: 8px 10px; background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; }
+  .notes ul { margin: 0; padding-left: 18px; }
+  .notes li { font-size: 12px; color: #475569; margin: 1px 0; }
+
+  @media (max-width: 720px) {
+    .topbar { padding: 10px 12px 8px; gap: 8px; }
+    .tabs { flex-wrap: nowrap; }
+    main { padding: 12px 12px 150px; }
+    .card { padding: 12px; }
+    .meta, .content { min-width: 0; }
+    .content {
+      padding: 8px 10px; font-size: 13px;
+      overflow-wrap: anywhere; word-break: break-word;
+    }
+    .content .katex { max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+    .badge.src { max-width: 100%; }
+    .footer { padding: 8px 12px; gap: 6px; }
+    .footer .counts { width: 100%; font-size: 12px; }
+    .footer .btn, .footer .select { flex: 1 1 auto; padding: 8px 10px; font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>题目格式问题处理</h1>
+      <p class="sub">
+        <strong>默认全部勾选保留</strong>；<strong>取消勾选 = 删除整道题</strong>。
+        只想留几道时，先取消勾选那几道，再点<strong>反选</strong>；只想删几道时，直接取消勾选它们。
+        格式问题、副本报错、打印报错、未引用配图、一题多图、重录对比都在这里按分类逐题核对。
+        当前分类共 <b id="totalCount">…</b> 道，勾选保留 <b id="keepCount" class="keep-n">0</b> 道，将删除 <b id="deleteCount" class="del-n">0</b> 道。
+      </p>
+    </div>
+    <div class="actions">
+      <select id="subsetSelect" class="select" title="切换未引用配图的查看范围">
+        <option value="single_large">单张大图（默认）</option>
+        <option value="figure_fragments">图示题里的公式碎片</option>
+        <option value="multi_mixed">多图混合</option>
+        <option value="fragments">纯碎片</option>
+        <option value="">全部未引用配图题</option>
+      </select>
+      <button id="repairFormulasBtn" class="btn" type="button"
+              title="尝试修复可验证的公式语法问题，不能可靠修复的题目保留在列表中">一键纠正公式</button>
+      <button id="selectAllBtn" class="btn" type="button"
+              title="全部勾选保留（当前分类本页）">全选</button>
+      <button id="invertBtn" class="btn" type="button"
+              title="反转勾选：现在勾选保留的变成删除，现在标为删除的恢复保留">反选</button>
+      <button id="reloadBtn" class="btn" type="button">刷新</button>
+    </div>
+    <nav id="tabs" class="tabs" aria-label="按问题分类"></nav>
+  </header>
+
+  <main>
+    <section id="recompareControls" class="rc-panel" hidden>
+      <div class="rc-stats" id="rcStats"></div>
+      <div class="rc-row">
+        <div class="rc-chips" id="rcChips"></div>
+      </div>
+      <div class="rc-row">
+        <input type="search" id="rcSearch" class="rc-input grow" placeholder="搜索题号 / 题干关键词 / 来源">
+        <label class="rc-label">重放范围
+          <select id="rcScope" class="rc-input">
+            <option value="since_hours=6">最近 6 小时</option>
+            <option value="since_hours=24" selected>最近 24 小时</option>
+            <option value="since_hours=72">最近 3 天</option>
+            <option value="since_hours=168">最近 7 天</option>
+            <option value="since_hours=720">最近 30 天</option>
+          </select>
+        </label>
+        <input type="text" id="rcIds" class="rc-input" placeholder="或指定题号，如 10810,10811">
+        <button id="rcReload" class="btn small" type="button">重新重放</button>
+      </div>
+      <p class="rc-hint" id="rcHint"></p>
+    </section>
+
+    <div id="status" class="empty">正在加载题目…</div>
+    <div id="grid" class="grid"></div>
+    <div id="pager" class="pager"></div>
+  </main>
+
+  <div class="footer">
+    <div class="counts">
+      已勾选保留 <b id="footerKeep" class="keep-n">0</b> 道 ·
+      将删除 <b id="footerDelete" class="del-n">0</b> 道
+    </div>
+    <div class="actions">
+      <button id="footerSelectAll" class="btn" type="button" title="全部勾选保留（当前分类本页）">全选</button>
+      <button id="footerInvert" class="btn" type="button" title="反转勾选：现在勾选保留的变成删除，现在标为删除的恢复保留">反选</button>
+      <button id="deleteBtn" class="btn danger" type="button">删除未勾选题</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <div id="lightbox" class="lightbox"><img id="lightboxImg" alt="题目配图"></div>
+
+  <script src="/static/lib/katex/katex.min.js"></script>
+  <script src="/static/js/katex-math-guard.js"></script>
+  
+  
+  <script src="/static/lib/dompurify/purify.min.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      /* 所有分类都在这一个页面里：格式诊断（服务端索引 + 动态未引用配图）、
+         副本报错 / 打印报错（模块三与备课台回传的报错）、一题多图（原模块六
+         维护工具）以及重录对比（原独立页面）。勾选 = 保留，取消勾选 = 删除。 */
+      var ISSUES = [
+        { key: "all", label: "全部格式问题", group: "format", desc: "所有已诊断的格式问题（含未引用配图）" },
+        { key: "image_unreferenced", label: "未引用配图", group: "format", desc: "题目登记了图片，但题干和解析都没有引用这些图片", subset: true },
+        { key: "figure_without_image", label: "如图无图", group: "format", desc: "题干写到“如图/见图/图中”等，但题目没有可用图片" },
+        { key: "image_file", label: "图片缺失/损坏", group: "format", desc: "题干或解析引用的图片文件不存在或无法解码" },
+        { key: "formula", label: "公式错误", group: "format", desc: "公式定界符、括号或命令结构异常" },
+        { key: "formula_review_marker", label: "公式待核对", group: "format", desc: "题干或解析仍带有“公式待核对”标记" },
+        { key: "consecutive_question_marks", label: "连续问号", group: "format", desc: "文本中出现 ?? / ？？ 等待核对内容" },
+        { key: "choice", label: "选择题选项", group: "format", desc: "选项为空、选项标号重复或标号异常" },
+        { key: "diagram_instruction_review", label: "作图待核", group: "format", desc: "检测到作图语句但题干没有图片，需确认是作图要求还是漏图" },
+        { key: "manual_format_issue", label: "人工标记", group: "format", desc: "在模块三被标记为“格式有问题”的题目" },
+        { key: "question_reported", label: "副本报错", group: "report", desc: "学生在副本答题中报告的问题；处理完可在卡片上移除报错标记" },
+        { key: "issue_reported", label: "打印报错", group: "report", desc: "从错题本或备课台标记的打印报错；修好可标记已修复或忽略" },
+        { key: "multifig", label: "一题多图", group: "report", desc: "同一道题挂的图片远多于题干提到的图数，需要人工确认是否串图" },
+        { key: "recompare", label: "重录对比", group: "recompare", desc: "按当前导入修复规则重放题目，左右对照旧版与新版", noCount: true }
+      ];
+      var ISSUE_MAP = {};
+      ISSUES.forEach(function (item) { ISSUE_MAP[item.key] = item; });
+
+      var ERROR_LABELS = {
+        image_unreferenced: "配图未引用",
+        figure_without_image: "图示引用无图",
+        image_missing: "图片缺失",
+        image_corrupt: "图片损坏",
+        formula: "公式渲染错误",
+        formula_review_marker: "公式待核对",
+        consecutive_question_marks: "连续问号待核对",
+        choice_empty_option: "选项内容为空",
+        choice_duplicate_label: "选项标号重复",
+        choice_repeated_labels: "选项标号异常",
+        diagram_instruction_review: "作图/图示待核",
+        manual_format_issue: "人工标记格式问题"
+      };
+
+      var REPORT_TYPE_LABELS = {
+        question_reported: {
+          answer_error: "答案错误", format_error: "格式错误", image_error: "图片问题",
+          unclear: "题目不清晰", other: "其他问题"
+        },
+        issue_reported: {
+          print_garbled: "打印乱码", print_missing: "打印缺字/缺图",
+          formula_error: "公式显示异常", content_error: "题目内容错误", other: "其他问题"
+        }
+      };
+      var ISSUE_STATUS_LABELS = { open: "待处理", reviewing: "处理中", fixed: "已修复", dismissed: "已忽略" };
+      var ISSUE_MODULE_LABELS = { wrong_book: "错题本", handout_prep: "备课台" };
+
+      var CODES = [
+        { key: "all", label: "全部变更" },
+        { key: "shared", label: "串图/跨题复制" },
+        { key: "shared_ambiguous", label: "疑似串图待定" },
+        { key: "fragment", label: "单字碎片图" },
+        { key: "formula", label: "公式截图归位" },
+        { key: "table", label: "表格结构/图格" },
+        { key: "table_pending", label: "表格图格待定" },
+        { key: "blank", label: "全黑/全白图" },
+        { key: "duplicate", label: "重复上传" },
+        { key: "downscale", label: "超大图已缩放" },
+        { key: "oversize", label: "超大图" },
+        { key: "source", label: "来源归一" },
+        { key: "nofig", label: "保留图但无图示词" }
+      ];
+      var CODE_LABELS = { anchor: "正文锚点", anchor_pending: "锚点待定" };
+      CODES.forEach(function (code) { CODE_LABELS[code.key] = code.label; });
+
+      var PAGE_SIZE = 20;
+      var REPORT_PAGE_FETCH = 100;
+      var MULTIFIG_PAGE_FETCH = 60;
+      var MAX_FETCH_PAGES = 20;
+
+      var urlParams = new URLSearchParams(window.location.search);
+      var initialIssue = urlParams.get("issue") || "all";
+      if (!ISSUE_MAP[initialIssue]) initialIssue = "image_unreferenced";
+      var initialSubset = urlParams.get("subset");
+      if (initialSubset === null) initialSubset = "single_large";
+      var initialPage = Math.max(1, parseInt(urlParams.get("page") || "1", 10) || 1);
+
+      var state = {
+        issue: initialIssue,
+        subset: initialSubset,
+        items: [],
+        counts: {},
+        page: initialPage,
+        deleteIds: new Set(),
+        loading: false,
+        deleting: false,
+        loadedOnce: false,
+        recompare: { data: null, filter: "all", keyword: "", scope: "since_hours=24", ids: "" }
+      };
+
+      var grid = document.getElementById("grid");
+      var statusBox = document.getElementById("status");
+      var pager = document.getElementById("pager");
+      var toastTimer = null;
+
+      function currentIssue() { return ISSUE_MAP[state.issue] || ISSUES[0]; }
+
+      function token() {
+        return window.__localToken
+          || localStorage.getItem("local_token")
+          || (document.cookie.match(/(?:^|; )local_token=([^;]+)/) || [])[1]
+          || "";
+      }
+
+      function toast(message) {
+        var node = document.getElementById("toast");
+        node.textContent = message;
+        node.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { node.classList.remove("show"); }, 2800);
+      }
+
+      function safeImageUrl(path) {
+        var value = String(path || "").trim();
+        return /^\/static\/(?:uploads|test_uploads)\/[A-Za-z0-9_.\/-]+$/.test(value) ? value : "";
+      }
+
+      function escapeHtml(value) {
+        return String(value || "").replace(/[&<>"']/g, function (ch) {
+          return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch];
+        });
+      }
+
+      function typeLabel(value) {
+        return value === "single_choice" ? "单选题"
+          : value === "multi_choice" ? "多选题"
+          : value === "fill_in_blank" ? "填空题"
+          : value === "detailed_answer" ? "解答题"
+          : value || "未分类";
+      }
+
+      function editLink(questionId) {
+        var link = document.createElement("a");
+        link.className = "edit-link";
+        link.href = "/?question=" + Number(questionId);
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.textContent = "在题库中编辑 ↗";
+        return link;
+      }
+
+      /* Word / OMML 导入会把斜体、加粗的字母写成**数学定界符之外**的 LaTeX
+         文本命令（\textit{AC}、\textbf{AB}）。题库题卡、A4 预览、PDF 和 Word
+         导出都能正确排版，只有本页曾经把它原样吐出来，看起来像公式坏了。
+         数学段内部一律不动，交给 KaTeX。 */
+      var MATH_SEGMENT_RE = /(\$\$[\s\S]*?\$\$|\$[^$]*?\$|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\])/;
+
+      function upgradeInlineLatexCommands(segment) {
+        return String(segment)
+          .replace(/\\textbf\s*\{([^{}]*?)\}/g, "<strong>$1</strong>")
+          .replace(/\\textit\s*\{([^{}]*?)\}/g, "<em>$1</em>")
+          .replace(/\\emph\s*\{([^{}]*?)\}/g, "<em>$1</em>")
+          .replace(/\\(?:text|textrm|textsf|texttt|textnormal)\s*\{([^{}]*?)\}/g, "$1")
+          .replace(/\\begin\s*\{center\}/g, '<div style="text-align:center">')
+          .replace(/\\end\s*\{center\}/g, "</div>")
+          .replace(/\\qquad\b/g, "&nbsp;&nbsp;&nbsp;&nbsp;")
+          .replace(/\\quad\b/g, "&nbsp;&nbsp;")
+          .replace(/\\\\/g, "<br>");
+      }
+
+      function prepareContent(text) {
+        var source = String(text || "");
+        var segments = source.split(MATH_SEGMENT_RE);
+        var prepared = segments.map(function (segment, index) {
+          // 奇数下标是数学段，保持原样；偶数下标才是普通文本。
+          return index % 2 === 1 ? segment : upgradeInlineLatexCommands(segment);
+        }).join("");
+        return prepared
+          .replace(/\\begin\s*\{choices\}/g, "\n\n")
+          .replace(/\\end\s*\{choices\}/g, "\n\n")
+          .replace(/\\item\s*/g, "\n- ")
+          .replace(/\\fillin\b/g, " ______ ");
+      }
+
+      function renderContent(container, text) {
+        var prepared = prepareContent(text);
+        var html = "";
+        try {
+          html = window.marked ? window.marked.parse(prepared, { breaks: true, gfm: true }) : escapeHtml(prepared).replace(/\n/g, "<br>");
+        } catch (error) {
+          html = escapeHtml(prepared).replace(/\n/g, "<br>");
+        }
+        container.innerHTML = window.DOMPurify ? window.DOMPurify.sanitize(html) : String(html).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+        try {
+          window.renderWorkbenchMath(container, {
+            delimiters: [
+              { left: "$$", right: "$$", display: true },
+              { left: "$", right: "$", display: false },
+              { left: "\\(", right: "\\)", display: false },
+              { left: "\\[", right: "\\]", display: true }
+            ],
+            throwOnError: false
+          });
+        } catch (error) { /* keep the raw text when KaTeX fails */ }
+      }
+
+      /* ---------------- 选择模型：勾选 = 保留 ---------------- */
+
+      function visibleItems() { return state.items; }
+
+      function uncheckedCount() {
+        var count = 0;
+        state.items.forEach(function (item) {
+          if (state.deleteIds.has(item.id)) count += 1;
+        });
+        return count;
+      }
+
+      function updateCounts() {
+        var total = state.items.length;
+        var deleteCount = uncheckedCount();
+        var keepCount = Math.max(0, total - deleteCount);
+        document.getElementById("totalCount").textContent = String(total);
+        document.getElementById("keepCount").textContent = String(keepCount);
+        document.getElementById("deleteCount").textContent = String(deleteCount);
+        document.getElementById("footerKeep").textContent = String(keepCount);
+        document.getElementById("footerDelete").textContent = String(deleteCount);
+        var deleteBtn = document.getElementById("deleteBtn");
+        deleteBtn.disabled = state.loading || state.deleting || total === 0 || deleteCount === 0;
+        deleteBtn.textContent = state.deleting ? "正在删除…" : ("删除未勾选 " + deleteCount + " 道");
+        document.querySelectorAll(".card").forEach(function (card) {
+          var id = Number(card.dataset.id);
+          var checked = !state.deleteIds.has(id);
+          card.classList.toggle("checked", checked);
+          card.classList.toggle("unchecked", !checked);
+          var toggle = card.querySelector(".keep-toggle span");
+          if (toggle) toggle.textContent = checked ? "保留" : "删除";
+        });
+      }
+
+      function attachKeepToggle(head, item) {
+        var label = document.createElement("label");
+        label.className = "keep-toggle";
+        var checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = !state.deleteIds.has(item.id);
+        checkbox.setAttribute("aria-label", "勾选表示保留这道题");
+        checkbox.addEventListener("change", function () {
+          if (checkbox.checked) state.deleteIds.delete(item.id);
+          else state.deleteIds.add(item.id);
+          updateCounts();
+        });
+        var labelText = document.createElement("span");
+        labelText.textContent = checkbox.checked ? "保留" : "删除";
+        label.appendChild(checkbox);
+        label.appendChild(labelText);
+        head.appendChild(label);
+      }
+
+      function makeCard(item) {
+        var card = document.createElement("article");
+        card.className = "card unchecked";
+        card.dataset.id = String(item.id);
+        return card;
+      }
+
+      function makeHead(card) {
+        var head = document.createElement("div");
+        head.className = "card-head";
+        card.appendChild(head);
+        return head;
+      }
+
+      function addBadge(parent, text, cls) {
+        if (text === null || text === undefined || text === "") return;
+        var node = document.createElement("span");
+        node.className = "badge " + (cls || "");
+        node.textContent = String(text);
+        parent.appendChild(node);
+      }
+
+      function appendContent(card, text) {
+        var content = document.createElement("div");
+        content.className = "content";
+        renderContent(content, text || "");
+        card.appendChild(content);
+      }
+
+      /* ---------------- 格式诊断卡片 ---------------- */
+
+      function buildFormatCard(item) {
+        var card = makeCard(item);
+        var head = makeHead(card);
+        attachKeepToggle(head, item);
+
+        var meta = document.createElement("div");
+        meta.className = "meta";
+        var badges = document.createElement("div");
+        badges.className = "badges";
+        addBadge(badges, "#" + (item.seq_num != null ? item.seq_num : item.id), "seq");
+        addBadge(badges, typeLabel(item.question_type));
+        var source = String(item.source || "").trim();
+        if (source) addBadge(badges, source, "src");
+        (Array.isArray(item.format_errors) ? item.format_errors : []).forEach(function (code) {
+          addBadge(badges, ERROR_LABELS[code] || code, "err");
+        });
+        meta.appendChild(badges);
+        meta.appendChild(editLink(item.id));
+        head.appendChild(meta);
+
+        appendContent(card, item.content || "");
+
+        var details = Array.isArray(item.format_error_details) ? item.format_error_details : [];
+        if (details.length) {
+          var detailBox = document.createElement("div");
+          detailBox.className = "details";
+          details.forEach(function (text) {
+            var line = document.createElement("p");
+            line.className = "detail";
+            line.textContent = text;
+            detailBox.appendChild(line);
+          });
+          card.appendChild(detailBox);
+        }
+
+        var images = Array.isArray(item.unreferenced_images) ? item.unreferenced_images.map(safeImageUrl).filter(Boolean) : [];
+        if (images.length) {
+          var note = document.createElement("p");
+          note.className = "thumb-note";
+          note.textContent = "未在题干或解析中引用的图片（" + images.length + " 张），点击可看原图：";
+          card.appendChild(note);
+          var strip = document.createElement("div");
+          strip.className = "imgs";
+          images.forEach(function (url) {
+            var wrap = document.createElement("button");
+            wrap.type = "button";
+            wrap.className = "thumb";
+            wrap.title = "查看原图";
+            var img = document.createElement("img");
+            img.src = url;
+            img.alt = "未引用配图";
+            img.loading = "lazy";
+            wrap.appendChild(img);
+            wrap.addEventListener("click", function () { openLightbox(url); });
+            strip.appendChild(wrap);
+          });
+          card.appendChild(strip);
+
+          var owners = Array.isArray(item.unreferenced_image_owners) ? item.unreferenced_image_owners : [];
+          if (owners.length) {
+            var owner = owners.find(function (entry) { return entry && entry.mentions_figure; }) || owners[0];
+            if (owner) {
+              var ownerLine = document.createElement("p");
+              ownerLine.className = "owner-note";
+              var ownerLabel = owner.seq_num != null ? owner.seq_num : owner.question_id;
+              ownerLine.textContent = owner.mentions_figure
+                ? "这张图同时登记在 #" + ownerLabel + "，而那题题干写了「如图」——很可能是那题的图。"
+                : "这张图同时登记在 #" + ownerLabel + "。";
+              card.appendChild(ownerLine);
+            }
+          }
+
+          var actions = document.createElement("div");
+          actions.className = "report-actions";
+          var embedButton = document.createElement("button");
+          embedButton.type = "button";
+          embedButton.className = "btn small ok";
+          embedButton.textContent = "写进题干";
+          embedButton.title = "把图片以 Markdown 锚点写到题干末尾，导出 PDF 时才会排版；位置可在编辑器里调整";
+          embedButton.dataset.action = "embed-unreferenced";
+          embedButton.dataset.qid = String(item.id);
+          actions.appendChild(embedButton);
+          var detachButton = document.createElement("button");
+          detachButton.type = "button";
+          detachButton.className = "btn small warn";
+          detachButton.title = "只从这道题解除图片登记，题目和图片文件都保留";
+          detachButton.textContent = images.length > 1 ? ("删掉这 " + images.length + " 张图") : "删掉这张图";
+          detachButton.dataset.action = "detach-unreferenced";
+          detachButton.dataset.qid = String(item.id);
+          actions.appendChild(detachButton);
+          card.appendChild(actions);
+        }
+        return card;
+      }
+
+      /* ---------------- 报错卡片（副本报错 / 打印报错） ---------------- */
+
+      function gameReportBlock(questionId, report) {
+        var block = document.createElement("div");
+        block.className = "report";
+        var head = document.createElement("div");
+        head.className = "report-head";
+        addBadge(head, REPORT_TYPE_LABELS.question_reported[report.type] || report.type || "其他问题", "report-type");
+        addBadge(head, ISSUE_STATUS_LABELS[report.status] || report.status || "待处理", "status");
+        block.appendChild(head);
+        if (report.description) {
+          var desc = document.createElement("p");
+          desc.className = "report-desc";
+          desc.textContent = String(report.description);
+          block.appendChild(desc);
+        }
+        var actions = document.createElement("div");
+        actions.className = "report-actions";
+        var button = document.createElement("button");
+        button.type = "button";
+        button.className = "btn small ok";
+        button.textContent = "已处理，移除报错标记";
+        button.dataset.action = "dismiss-game-report";
+        button.dataset.qid = String(questionId);
+        button.dataset.rid = String(report.reportId || "");
+        button.dataset.rev = String(report.revision == null ? 1 : report.revision);
+        actions.appendChild(button);
+        block.appendChild(actions);
+        return block;
+      }
+
+      function issueReportBlock(report) {
+        var block = document.createElement("div");
+        block.className = "report";
+        var head = document.createElement("div");
+        head.className = "report-head";
+        addBadge(head, REPORT_TYPE_LABELS.issue_reported[report.report_type || report.reportType] || "其他问题", "report-type");
+        addBadge(head, ISSUE_MODULE_LABELS[report.module] || report.module_label || "其他模块", "status");
+        addBadge(head, report.status_label || ISSUE_STATUS_LABELS[report.status] || "待处理", "status");
+        block.appendChild(head);
+        var where = String(report.context_label || "").trim();
+        if (where) {
+          var meta = document.createElement("p");
+          meta.className = "report-meta";
+          meta.textContent = "来源：" + where;
+          block.appendChild(meta);
+        }
+        if (report.description) {
+          var desc = document.createElement("p");
+          desc.className = "report-desc";
+          desc.textContent = String(report.description);
+          block.appendChild(desc);
+        }
+        var actions = document.createElement("div");
+        actions.className = "report-actions";
+        [["fixed", "已修复", "ok"], ["dismissed", "忽略", "warn"]].forEach(function (pair) {
+          var button = document.createElement("button");
+          button.type = "button";
+          button.className = "btn small " + pair[2];
+          button.textContent = pair[1];
+          button.dataset.action = "resolve-issue-report";
+          button.dataset.rid = String(report.report_id || report.reportId || "");
+          button.dataset.status = pair[0];
+          button.dataset.rev = String(report.revision == null ? 1 : report.revision);
+          actions.appendChild(button);
+        });
+        block.appendChild(actions);
+        return block;
+      }
+
+      function buildReportCard(item) {
+        var card = makeCard(item);
+        var head = makeHead(card);
+        attachKeepToggle(head, item);
+
+        var meta = document.createElement("div");
+        meta.className = "meta";
+        var badges = document.createElement("div");
+        badges.className = "badges";
+        addBadge(badges, "#" + (item.seq_num != null ? item.seq_num : item.id), "seq");
+        addBadge(badges, typeLabel(item.question_type));
+        var source = String(item.source || "").trim();
+        if (source) addBadge(badges, source, "src");
+        meta.appendChild(badges);
+        meta.appendChild(editLink(item.id));
+        head.appendChild(meta);
+
+        appendContent(card, item.content || "");
+
+        if (state.issue === "question_reported") {
+          var reports = Array.isArray(item.question_reports) ? item.question_reports : [];
+          reports.forEach(function (report) { card.appendChild(gameReportBlock(item.id, report)); });
+          if (!reports.length) {
+            var hint = document.createElement("p");
+            hint.className = "thumb-note";
+            hint.textContent = "这条报错已经被处理，刷新后会从列表里消失。";
+            card.appendChild(hint);
+          }
+        } else {
+          var issues = Array.isArray(item.issue_reports) ? item.issue_reports : [];
+          issues.forEach(function (report) { card.appendChild(issueReportBlock(report)); });
+          if (!issues.length) {
+            var issueHint = document.createElement("p");
+            issueHint.className = "thumb-note";
+            issueHint.textContent = "这条报错已经被处理，刷新后会从列表里消失。";
+            card.appendChild(issueHint);
+          }
+        }
+        return card;
+      }
+
+      /* ---------------- 一题多图卡片（原模块六维护工具） ---------------- */
+
+      function buildMultifigCard(item) {
+        var card = makeCard(item);
+        var head = makeHead(card);
+        attachKeepToggle(head, item);
+
+        var meta = document.createElement("div");
+        meta.className = "meta";
+        var badges = document.createElement("div");
+        badges.className = "badges";
+        addBadge(badges, "#" + item.id, "seq");
+        addBadge(badges, typeLabel(item.question_type));
+        if (item.difficulty) addBadge(badges, item.difficulty);
+        addBadge(badges, "内嵌 " + Number(item.inline || 0) + " / 路径 " + Number(item.paths || 0) + " / 提到 " + Number(item.slots || 0), "err");
+        var source = String(item.source || "").trim();
+        if (source) addBadge(badges, source, "src");
+        meta.appendChild(badges);
+        meta.appendChild(editLink(item.id));
+        head.appendChild(meta);
+
+        var text = String(item.content || "").replace(/!\[[^\]]*\]\([^)]+\)/g, "").trim();
+        appendContent(card, text);
+
+        var images = Array.isArray(item.images) ? item.images.map(safeImageUrl).filter(Boolean) : [];
+        if (images.length) {
+          var note = document.createElement("p");
+          note.className = "thumb-note";
+          note.textContent = "这道题挂的图片（" + images.length + " 张），逐张确认是否属于本题：";
+          card.appendChild(note);
+          var strip = document.createElement("div");
+          strip.className = "imgs";
+          images.forEach(function (url) {
+            var wrap = document.createElement("button");
+            wrap.type = "button";
+            wrap.className = "thumb";
+            wrap.title = "查看原图";
+            var img = document.createElement("img");
+            img.src = url;
+            img.alt = "题目配图";
+            img.loading = "lazy";
+            wrap.appendChild(img);
+            wrap.addEventListener("click", function () { openLightbox(url); });
+            strip.appendChild(wrap);
+          });
+          card.appendChild(strip);
+        }
+        return card;
+      }
+
+      /* ---------------- 重录对比：内容渲染 ---------------- */
+
+      function renderPlain(segment) {
+        return escapeHtml(segment)
+          .replace(/\\fillin\b/g, "＿＿＿")
+          .replace(/\\text(it|bf)\{([^{}<>&\\\\]{1,40})\}/g, function (whole, kind, body) {
+            return kind === "it" ? "<i>" + body + "</i>" : "<b>" + body + "</b>";
+          })
+          .replace(/!\[([^\]]*)\]\((\/static\/[^)\s]+)\)/g, function (whole, alt, url) {
+            return '<img class="rc-inline-img" loading="lazy" src="' + url + '" alt="' + alt +
+              '" title="' + (alt || "插图") + '">';
+          });
+      }
+
+      function renderMathText(raw) {
+        var text = String(raw || "");
+        var out = "";
+        var index = 0;
+        var pattern = /\$\$([\s\S]{1,600}?)\$\$|\$([^$]{1,200}?)\$/g;
+        var match;
+        while ((match = pattern.exec(text)) !== null) {
+          out += renderPlain(text.slice(index, match.index));
+          var tex = match[1] != null ? match[1] : match[2];
+          out += renderTex(tex, match[1] != null);
+          index = match.index + match[0].length;
+        }
+        out += renderPlain(text.slice(index));
+        return out;
+      }
+
+      function renderTex(tex, display) {
+        if (!window.katex || !tex) return escapeHtml(display ? "$$" + tex + "$$" : "$" + tex + "$");
+        var source = String(tex).replace(/\\fillin\b/g, "\\underline{\\hspace{1.5em}}");
+        try {
+          return window.katex.renderToString(source, {
+            displayMode: !!display, throwOnError: false, strict: "ignore", trust: false
+          });
+        } catch (error) {
+          return escapeHtml("$" + tex + "$");
+        }
+      }
+
+      var TABULAR_RE = /\\begin\{(tabular\*?|longtable|tblr|longtblr|talltblr)\}(?:\s*\{[^{}]*\})?(?:\s*\{[^{}]*\})?([\s\S]*?)\\end\{\1\}/g;
+
+      function splitCells(row) {
+        var guard = row.replace(/\\&/g, "\u0001");
+        return guard.split("&").map(function (cell) {
+          return cell.replace(/\u0001/g, "\\&");
+        });
+      }
+
+      function renderTable(body) {
+        var rows = String(body || "")
+          .replace(/\\hline|\\toprule|\\midrule|\\bottomrule/g, "\n")
+          .split(/\\\\/);
+        var html = '<table class="rc-table">';
+        rows.forEach(function (row) {
+          var trimmed = row.trim();
+          if (!trimmed) return;
+          html += "<tr>";
+          splitCells(trimmed).forEach(function (cell) {
+            var text = cell.trim();
+            var span = 1;
+            var multi = /^\\multicolumn\{(\d+)\}\{[^{}]*\}\{([\s\S]*)\}$/.exec(text);
+            if (multi) {
+              span = parseInt(multi[1], 10) || 1;
+              text = multi[2];
+            }
+            html += "<td" + (span > 1 ? ' colspan="' + span + '"' : "") + ">" + renderMathText(text) + "</td>";
+          });
+          html += "</tr>";
+        });
+        html += "</table>";
+        return html;
+      }
+
+      function renderBody(raw) {
+        var text = String(raw || "");
+        var out = "";
+        var index = 0;
+        var match;
+        TABULAR_RE.lastIndex = 0;
+        while ((match = TABULAR_RE.exec(text)) !== null) {
+          out += renderMathText(text.slice(index, match.index));
+          out += renderTable(match[2]);
+          index = match.index + match[0].length;
+        }
+        out += renderMathText(text.slice(index));
+        return out;
+      }
+
+      /* ---------------- 重录对比：数据与卡片 ---------------- */
+
+      function hasFigureWord(text) {
+        return /如图|图中|见图|上图|下图|示意图|数轴|图表/.test(String(text || ""));
+      }
+
+      function imagesOf(side) {
+        return (side && side.images) || [];
+      }
+
+      function answerImagesOf(side) {
+        var text = String((side && side.answer) || "");
+        var found = [];
+        var pattern = /!\[[^\]]*\]\((\/static\/[^)\s]+)\)/g;
+        var match;
+        while ((match = pattern.exec(text)) !== null) found.push(match[1]);
+        return found;
+      }
+
+      function computeCodes(item) {
+        var seen = {};
+        (item.changes || []).forEach(function (change) { seen[change.code] = true; });
+        var after = item.after || {};
+        if (imagesOf(after).length && !hasFigureWord(after.content)) seen.nofig = true;
+        return Object.keys(seen);
+      }
+
+      function codeLabel(code) {
+        return CODE_LABELS[code] || code;
+      }
+
+      function rcThumbHtml(url, kind, label, reused) {
+        var name = String(url).split("/").pop();
+        return '<div class="rc-thumb ' + kind + '">' +
+          '<img loading="lazy" src="' + escapeHtml(url) + '" alt="" data-full="' + escapeHtml(url) + '" title="' + escapeHtml(url) + '">' +
+          (kind === "removed" ? '<span class="flag">已移除</span>' : (kind === "added" ? '<span class="flag">新增</span>' : "")) +
+          '<div class="cap">' + escapeHtml(label || name) + (reused ? ' · <em>解析复用</em>' : "") + "</div></div>";
+      }
+
+      function rcSideHtml(item, which) {
+        var side = item[which] || {};
+        var images = imagesOf(side);
+        var other = item[which === "before" ? "after" : "before"] || {};
+        var otherImages = imagesOf(other);
+        var answerImages = answerImagesOf(side);
+        var answer = String(side.answer || "");
+        var html = '<div class="side">';
+        html += '<div class="side-head ' + (which === "before" ? "old" : "new") + '">' +
+          "<b>" + (which === "before" ? "旧版（当前库内）" : "新版（修复规则重算）") + "</b>" +
+          "<span>题末图 " + images.length + " 张 · 解析内嵌图 " + answerImages.length + " 张</span></div>";
+        html += '<div class="src-line">来源 <code>' + escapeHtml(side.source || "（空）") + "</code></div>";
+        html += '<div class="part-label">题干</div>';
+        html += '<div class="rc-thumbs">';
+        if (!images.length) {
+          html += '<div class="rc-hint">无登记图片</div>';
+        } else {
+          images.forEach(function (url, index) {
+            var kind = otherImages.indexOf(url) === -1 ? (which === "before" ? "removed" : "added") : "";
+            html += rcThumbHtml(url, kind, "题末图 " + (index + 1), answerImages.indexOf(url) !== -1);
+          });
+        }
+        html += "</div>";
+        html += '<div class="rc-body">' + renderBody(side.content) + "</div>";
+        html += '<div class="part-label">答案 / 解析</div>';
+        if (answer.trim()) {
+          html += '<div class="rc-body answer">' + renderBody(answer) + "</div>";
+        } else {
+          html += '<div class="rc-hint">本题没有答案或解析</div>';
+        }
+        html += "</div>";
+        return html;
+      }
+
+      function buildRecompareCard(item) {
+        var card = makeCard(item);
+        var head = makeHead(card);
+        attachKeepToggle(head, item);
+
+        var meta = document.createElement("div");
+        meta.className = "meta";
+        var badges = document.createElement("div");
+        badges.className = "badges";
+        addBadge(badges, "#" + item.id, "seq");
+        (item.__codes || computeCodes(item)).forEach(function (code) {
+          addBadge(badges, codeLabel(code), "err");
+        });
+        meta.appendChild(badges);
+        var title = String(item.title || "").trim();
+        if (title) {
+          var titleNode = document.createElement("p");
+          titleNode.className = "report-meta";
+          titleNode.style.margin = "4px 0 0";
+          titleNode.textContent = title;
+          meta.appendChild(titleNode);
+        }
+        meta.appendChild(editLink(item.id));
+        head.appendChild(meta);
+
+        var pair = document.createElement("div");
+        pair.className = "pair";
+        pair.innerHTML = rcSideHtml(item, "before") + rcSideHtml(item, "after");
+        card.appendChild(pair);
+
+        var changes = Array.isArray(item.changes) ? item.changes : [];
+        if (changes.length) {
+          var notes = document.createElement("div");
+          notes.className = "notes";
+          var list = document.createElement("ul");
+          changes.forEach(function (change) {
+            var line = document.createElement("li");
+            line.textContent = "[" + codeLabel(change.code) + "] " + String(change.message || "");
+            list.appendChild(line);
+          });
+          notes.appendChild(list);
+          card.appendChild(notes);
+        }
+        return card;
+      }
+
+      function visibleRecompareItems() {
+        var data = state.recompare.data;
+        if (!data) return [];
+        var items = data.items || [];
+        var filter = state.recompare.filter;
+        var keyword = state.recompare.keyword;
+        return items.filter(function (item) {
+          if (filter !== "all") {
+            var wanted = filter === "shared" ? ["shared", "shared_ambiguous"] : [filter];
+            var hit = wanted.some(function (code) { return item.__codes.indexOf(code) !== -1; });
+            if (!hit) return false;
+          }
+          if (keyword) {
+            var haystack = [String(item.id), item.title, (item.before || {}).source, (item.after || {}).source,
+              (item.before || {}).content, (item.after || {}).content,
+              (item.before || {}).answer, (item.after || {}).answer].join(" ").toLowerCase();
+            if (haystack.indexOf(keyword) === -1) return false;
+          }
+          return true;
+        });
+      }
+
+      function recompareCodeCounts(item) {
+        var counts = {};
+        (item.changes || []).forEach(function (change) {
+          counts[change.code] = (counts[change.code] || 0) + 1;
+        });
+        return counts;
+      }
+
+      function renderRecompareStats() {
+        var data = state.recompare.data;
+        var box = document.getElementById("rcStats");
+        if (!data) { box.innerHTML = ""; return; }
+        var counts = data.counts || {};
+        var stats = [
+          ["重算题数", data.question_count || 0],
+          ["有变更", data.changed_count || 0],
+          ["减少图片槽位", data.affected_image_slots || 0],
+          ["串图移除", (counts.shared || 0) + (counts.shared_ambiguous || 0)],
+          ["碎片图移除", counts.fragment || 0]
+        ];
+        box.innerHTML = stats.map(function (pair) {
+          return '<div class="rc-stat"><b>' + escapeHtml(pair[1]) + "</b><span>" + escapeHtml(pair[0]) + "</span></div>";
+        }).join("");
+      }
+
+      function renderRecompareChips() {
+        var data = state.recompare.data;
+        var box = document.getElementById("rcChips");
+        if (!data) { box.innerHTML = ""; return; }
+        var counts = data.counts || {};
+        var nofig = (data.items || []).filter(function (item) {
+          return item.__codes.indexOf("nofig") !== -1;
+        }).length;
+        box.innerHTML = CODES.map(function (code) {
+          var count;
+          if (code.key === "all") count = data.changed_count || 0;
+          else if (code.key === "shared") count = (counts.shared || 0) + (counts.shared_ambiguous || 0);
+          else if (code.key === "nofig") count = nofig;
+          else count = counts[code.key] || 0;
+          return '<button type="button" class="rc-chip" data-filter="' + code.key + '" aria-pressed="' +
+            (state.recompare.filter === code.key ? "true" : "false") + '">' + escapeHtml(code.label) +
+            "<em>" + escapeHtml(count) + "</em></button>";
+        }).join("");
+        var hint = document.getElementById("rcHint");
+        hint.textContent = "共重放 " + data.question_count + " 道题，" + data.changed_count +
+          " 道存在实质差异" + (data.note_count ? "，另有 " + data.note_count + " 道只有提示（超大图 / 全黑图，不自动改内容）" : "") +
+          "；下方左右对照旧版（库内现有）与新版（当前修复规则重算）。图片上标“已移除”的即新版判定为串图或碎片、不再挂在这道题上。勾选 = 保留，取消勾选 = 删除整道题。";
+      }
+
+      function renderRecompareControls() {
+        renderRecompareStats();
+        renderRecompareChips();
+      }
+
+      function refreshRecompareItems() {
+        state.items = visibleRecompareItems();
+        state.page = 1;
+        render();
+      }
+
+      /* ---------------- 标签页与分页 ---------------- */
+
+      function renderTabs() {
+        var tabs = document.getElementById("tabs");
+        tabs.innerHTML = "";
+        var lastGroup = null;
+        ISSUES.forEach(function (issue) {
+          if (lastGroup !== null && issue.group !== lastGroup) {
+            var sep = document.createElement("span");
+            sep.className = "tab-sep";
+            sep.setAttribute("aria-hidden", "true");
+            tabs.appendChild(sep);
+          }
+          lastGroup = issue.group;
+          var count = state.counts[issue.key];
+          var button = document.createElement("button");
+          button.type = "button";
+          button.className = "tab";
+          button.title = issue.desc;
+          button.setAttribute("aria-pressed", state.issue === issue.key ? "true" : "false");
+          if (state.issue === issue.key) button.classList.add("active");
+          if (count === 0) button.classList.add("empty-tab");
+          button.appendChild(document.createTextNode(issue.label));
+          if (!(issue.noCount && (count === null || count === undefined))) {
+            var badge = document.createElement("span");
+            badge.className = "n";
+            badge.textContent = count == null ? "…" : String(count);
+            button.appendChild(badge);
+          }
+          button.addEventListener("click", function () { switchIssue(issue.key); });
+          tabs.appendChild(button);
+        });
+      }
+
+      function renderPager() {
+        pager.innerHTML = "";
+        var totalPages = Math.max(1, Math.ceil(state.items.length / PAGE_SIZE));
+        if (totalPages <= 1) return;
+        var current = state.page;
+
+        function addPageButton(page, text, disabled) {
+          var button = document.createElement("button");
+          button.type = "button";
+          button.className = "page-btn";
+          button.textContent = text;
+          if (page === current && text !== "‹" && text !== "›") button.classList.add("active");
+          button.disabled = Boolean(disabled);
+          button.addEventListener("click", function () { goPage(page); });
+          pager.appendChild(button);
+        }
+
+        addPageButton(current - 1, "‹", current <= 1);
+        var pages = [];
+        var start = Math.max(1, current - 2);
+        var end = Math.min(totalPages, start + 4);
+        start = Math.max(1, end - 4);
+        for (var i = start; i <= end; i += 1) pages.push(i);
+        if (pages[0] > 1) addPageButton(1, "1", false);
+        if (pages[0] > 2) {
+          var dots = document.createElement("span");
+          dots.className = "page-info";
+          dots.textContent = "…";
+          pager.appendChild(dots);
+        }
+        pages.forEach(function (page) { addPageButton(page, String(page), false); });
+        if (pages[pages.length - 1] < totalPages - 1) {
+          var dots2 = document.createElement("span");
+          dots2.className = "page-info";
+          dots2.textContent = "…";
+          pager.appendChild(dots2);
+        }
+        if (pages[pages.length - 1] < totalPages) addPageButton(totalPages, String(totalPages), false);
+        addPageButton(current + 1, "›", current >= totalPages);
+        var info = document.createElement("span");
+        info.className = "page-info";
+        info.textContent = "第 " + current + " / " + totalPages + " 页 · 每页 " + PAGE_SIZE + " 道";
+        pager.appendChild(info);
+      }
+
+      function emptyMessage() {
+        var issue = currentIssue();
+        if (state.issue === "recompare") {
+          if (!state.recompare.data) return "<h2>还没有重放结果</h2><p>点「重新重放」按当前导入修复规则重算题目。</p>";
+          return "<h2>当前重放范围没有需要对比的题目</h2><p>" + escapeHtml(issue.desc) + "</p>";
+        }
+        var message = "<h2>当前分类没有需要核对的题目</h2><p>" + escapeHtml(issue.desc) + "</p>";
+        if (state.issue === "image_unreferenced" && state.subset) {
+          message += "<p>当前范围：<b>" + escapeHtml(subsetLabel(state.subset)) + "</b>；全部未引用配图题共 "
+            + Number(state.counts.image_unreferenced || 0) + " 道。</p>";
+        }
+        return message;
+      }
+
+      function render() {
+        renderTabs();
+        var isRecompare = state.issue === "recompare";
+        var subsetSelect = document.getElementById("subsetSelect");
+        subsetSelect.style.display = (!isRecompare && currentIssue().subset) ? "" : "none";
+        subsetSelect.value = state.subset;
+        document.getElementById("repairFormulasBtn").style.display = isRecompare ? "none" : "";
+        document.getElementById("recompareControls").hidden = !isRecompare;
+        if (isRecompare) renderRecompareControls();
+
+        grid.innerHTML = "";
+        pager.innerHTML = "";
+        if (!state.items.length) {
+          statusBox.className = "empty";
+          statusBox.innerHTML = emptyMessage();
+          statusBox.style.display = "";
+          updateCounts();
+          return;
+        }
+        statusBox.style.display = "none";
+        var totalPages = Math.max(1, Math.ceil(state.items.length / PAGE_SIZE));
+        state.page = Math.min(Math.max(1, state.page), totalPages);
+        var start = (state.page - 1) * PAGE_SIZE;
+        var pageItems = state.items.slice(start, start + PAGE_SIZE);
+        var fragment = document.createDocumentFragment();
+        pageItems.forEach(function (item) {
+          if (isRecompare) fragment.appendChild(buildRecompareCard(item));
+          else if (state.issue === "multifig") fragment.appendChild(buildMultifigCard(item));
+          else if (state.issue === "question_reported" || state.issue === "issue_reported") fragment.appendChild(buildReportCard(item));
+          else fragment.appendChild(buildFormatCard(item));
+        });
+        grid.appendChild(fragment);
+        renderPager();
+        updateCounts();
+      }
+
+      function subsetLabel(value) {
+        return value === "single_large" ? "单张大图"
+          : value === "multi_mixed" ? "多图混合"
+          : value === "fragments" ? "纯碎片"
+          : value === "figure_fragments" ? "图示题里的公式碎片"
+          : "全部未引用配图题";
+      }
+
+      function syncUrl() {
+        var url = new URL(window.location.href);
+        url.searchParams.set("issue", state.issue);
+        if (state.issue === "image_unreferenced" && state.subset) url.searchParams.set("subset", state.subset);
+        else url.searchParams.delete("subset");
+        if (state.page > 1) url.searchParams.set("page", String(state.page));
+        else url.searchParams.delete("page");
+        window.history.replaceState(null, "", url.toString());
+      }
+
+      function goPage(page) {
+        var totalPages = Math.max(1, Math.ceil(state.items.length / PAGE_SIZE));
+        state.page = Math.min(Math.max(1, page), totalPages);
+        syncUrl();
+        render();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      /* ---------------- 数据加载 ---------------- */
+
+      async function loadFormatItems(refresh) {
+        var all = [];
+        var counts = {};
+        var page = 1;
+        var totalPages = 1;
+        do {
+          var params = new URLSearchParams({
+            issue: state.issue,
+            page: String(page),
+            page_size: "500",
+            sort: "asc"
+          });
+          if (state.issue === "image_unreferenced" && state.subset) params.set("image_subset", state.subset);
+          params.set("refresh", refresh && page === 1 ? "1" : "0");
+          var response = await fetch("/api/format-review?" + params.toString(), { cache: "no-store" });
+          if (!response.ok) {
+            var failure = await response.json().catch(function () { return {}; });
+            throw new Error(failure.detail || ("HTTP " + response.status));
+          }
+          var payload = await response.json();
+          if (!payload || !Array.isArray(payload.items)) throw new Error("响应格式无效");
+          all = all.concat(payload.items);
+          counts = payload.counts || counts;
+          totalPages = Number(payload.total_pages) || 1;
+          page += 1;
+        } while (page <= totalPages && page <= MAX_FETCH_PAGES);
+        return { items: all, counts: counts };
+      }
+
+      async function loadReportItems(kind) {
+        var param = kind === "question_reported" ? "reported_error=open" : "issue_report=open";
+        var all = [];
+        var total = 0;
+        var page = 1;
+        var totalPages = 1;
+        do {
+          var response = await fetch(
+            "/api/questions?" + param + "&page=" + page + "&page_size=" + REPORT_PAGE_FETCH + "&sort=asc",
+            { cache: "no-store" }
+          );
+          if (!response.ok) {
+            var failure = await response.json().catch(function () { return {}; });
+            throw new Error(failure.detail || ("HTTP " + response.status));
+          }
+          var payload = await response.json();
+          if (!payload || !Array.isArray(payload.items)) throw new Error("响应格式无效");
+          all = all.concat(payload.items);
+          total = Number(payload.total) || all.length;
+          totalPages = Number(payload.total_pages) || 1;
+          page += 1;
+        } while (page <= totalPages && page <= MAX_FETCH_PAGES);
+        return { items: all, total: total };
+      }
+
+      async function loadMultifigItems() {
+        var all = [];
+        var total = 0;
+        var offset = 0;
+        var guard = 0;
+        do {
+          var response = await fetch(
+            "/api/handout/multifig?offset=" + offset + "&limit=" + MULTIFIG_PAGE_FETCH,
+            { cache: "no-store" }
+          );
+          if (!response.ok) {
+            var failure = await response.json().catch(function () { return {}; });
+            throw new Error(failure.detail || ("HTTP " + response.status));
+          }
+          var payload = await response.json();
+          var items = Array.isArray(payload.items) ? payload.items : [];
+          all = all.concat(items);
+          total = Number(payload.total) || all.length;
+          offset += items.length;
+          guard += 1;
+        } while (items.length && offset < total && guard < MAX_FETCH_PAGES);
+        return { items: all, total: total };
+      }
+
+      async function loadRecompareData() {
+        var ids = String(state.recompare.ids || "").trim();
+        var url = "/api/import/re-record?" + (ids ? "ids=" + encodeURIComponent(ids) : state.recompare.scope);
+        var response = await fetch(url, {
+          cache: "no-store",
+          headers: { "X-Local-Token": token() }
+        });
+        if (!response.ok) {
+          var detail = "";
+          try { detail = (await response.json()).detail || ""; } catch (error) { detail = ""; }
+          throw new Error(detail || ("请求失败：" + response.status));
+        }
+        var payload = await response.json();
+        if (!payload || !Array.isArray(payload.items)) throw new Error("响应格式无效");
+        payload.items.forEach(function (item) { item.__codes = computeCodes(item); });
+        state.recompare.data = payload;
+        state.recompare.filter = "all";
+        state.recompare.keyword = "";
+        document.getElementById("rcSearch").value = "";
+        state.counts.recompare = Number(payload.changed_count || 0);
+        state.items = visibleRecompareItems();
+      }
+
+      async function loadAuxCounts() {
+        var jobs = [
+          fetch("/api/questions?reported_error=open&page=1&page_size=1", { cache: "no-store" })
+            .then(function (response) { return response.ok ? response.json() : null; })
+            .then(function (payload) { if (payload) state.counts.question_reported = Number(payload.total) || 0; })
+            .catch(function () {}),
+          fetch("/api/questions?issue_report=open&page=1&page_size=1", { cache: "no-store" })
+            .then(function (response) { return response.ok ? response.json() : null; })
+            .then(function (payload) { if (payload) state.counts.issue_reported = Number(payload.total) || 0; })
+            .catch(function () {}),
+          fetch("/api/handout/multifig?offset=0&limit=1", { cache: "no-store" })
+            .then(function (response) { return response.ok ? response.json() : null; })
+            .then(function (payload) { if (payload) state.counts.multifig = Number(payload.total) || 0; })
+            .catch(function () {})
+        ];
+        await Promise.allSettled(jobs);
+        renderTabs();
+      }
+
+      async function load(options) {
+        var opts = options || {};
+        if (state.loading) return;
+        // Clearing the grid collapses the page, which makes the browser clamp
+        // the current scroll offset to the top.  Callers that act on one card
+        // (report / image fixes / deletes) pass keepScroll so the list comes
+        // back under the teacher's eyes instead of jumping away.
+        var keepScroll = opts.keepScroll === true;
+        var restoreY = keepScroll ? window.scrollY : 0;
+        state.loading = true;
+        state.items = [];
+        state.deleteIds.clear();
+        grid.innerHTML = "";
+        pager.innerHTML = "";
+        statusBox.style.display = "";
+        statusBox.className = "empty";
+        statusBox.textContent = state.issue === "recompare"
+          ? "正在按当前导入修复规则重放题目，题目较多时需要几秒…"
+          : "正在加载题目…";
+        renderTabs();
+        updateCounts();
+
+        try {
+          if (state.issue === "recompare") {
+            await loadRecompareData();
+          } else if (state.issue === "question_reported" || state.issue === "issue_reported") {
+            var reportData = await loadReportItems(state.issue);
+            state.items = reportData.items;
+            state.counts[state.issue] = reportData.total;
+          } else if (state.issue === "multifig") {
+            var multi = await loadMultifigItems();
+            state.items = multi.items;
+            state.counts.multifig = multi.total;
+          } else {
+            var formatData = await loadFormatItems(opts.refresh === true);
+            state.items = formatData.items;
+            state.counts = Object.assign({}, state.counts, formatData.counts);
+          }
+          state.loading = false;
+          state.loadedOnce = true;
+          render();
+          if (keepScroll) {
+            window.scrollTo(0, restoreY);
+          }
+          if (state.issue !== "recompare" && !opts.silent) {
+            toast("已加载 " + state.items.length + " 道题；默认全部保留，取消勾选才会删除");
+          }
+          loadAuxCounts();
+        } catch (error) {
+          state.loading = false;
+          statusBox.className = "empty error-box";
+          statusBox.innerHTML = "<h2>加载失败</h2><p>" + escapeHtml(error.message || error) + "</p>" +
+            "<button class='btn' type='button' onclick='location.reload()'>重新加载</button>";
+          renderTabs();
+          updateCounts();
+        }
+      }
+
+      function switchIssue(issueKey) {
+        if (state.loading) return;
+        if (!ISSUE_MAP[issueKey] || issueKey === state.issue) return;
+        state.issue = issueKey;
+        if (issueKey === "image_unreferenced" && !state.subset) state.subset = "single_large";
+        state.page = 1;
+        syncUrl();
+        load({ refresh: false });
+      }
+
+      /* ---------------- 操作：报错处理 / 公式修复 / 删除 ---------------- */
+
+      function cardForQuestion(questionId) {
+        var cards = grid.querySelectorAll("article.card");
+        for (var i = 0; i < cards.length; i += 1) {
+          if (Number(cards[i].dataset.id) === Number(questionId)) return cards[i];
+        }
+        return null;
+      }
+
+      function refreshIssueCount(item, drop) {
+        var counts = state.counts || {};
+        var errors = item && Array.isArray(item.format_errors) ? item.format_errors : [];
+        if (counts[state.issue] != null) {
+          counts[state.issue] = Math.max(0, Number(counts[state.issue]) + (drop ? -1 : 0));
+        }
+        if (
+          state.issue !== "image_unreferenced"
+          && errors.indexOf("image_unreferenced") >= 0
+          && counts.image_unreferenced != null
+        ) {
+          counts.image_unreferenced = Math.max(0, Number(counts.image_unreferenced) + (drop ? -1 : 0));
+        }
+        if (state.issue !== "all" && drop && errors.length <= 1 && counts.all != null) {
+          counts.all = Math.max(0, Number(counts.all) + (drop ? -1 : 0));
+        }
+        renderTabs();
+      }
+
+      // Pull the resolved card out of the list without re-fetching it: the
+      // page keeps its scroll offset, and the next card slides up to fill the
+      // slot so the teacher can keep working down the queue.
+      function dropResolvedCard(questionId) {
+        var index = -1;
+        for (var i = 0; i < state.items.length; i += 1) {
+          if (Number(state.items[i].id) === Number(questionId)) { index = i; break; }
+        }
+        if (index < 0) return;
+        var item = state.items[index];
+        state.items.splice(index, 1);
+        state.deleteIds.delete(Number(questionId));
+        var card = cardForQuestion(questionId);
+        if (card && card.parentNode) card.parentNode.removeChild(card);
+        refreshIssueCount(item, true);
+
+        var totalPages = Math.max(1, Math.ceil(state.items.length / PAGE_SIZE));
+        if (!state.items.length || state.page > totalPages) {
+          state.page = Math.min(state.page, totalPages);
+          render();
+          return;
+        }
+        var start = (state.page - 1) * PAGE_SIZE;
+        var nextItem = state.items[start + PAGE_SIZE - 1];
+        if (nextItem) {
+          grid.appendChild(
+            state.issue === "question_reported" || state.issue === "issue_reported"
+              ? buildReportCard(nextItem)
+              : state.issue === "multifig"
+                ? buildMultifigCard(nextItem)
+                : buildFormatCard(nextItem)
+          );
+        }
+        renderPager();
+        updateCounts();
+      }
+
+      async function refreshCountsLater() {
+        try {
+          var params = new URLSearchParams({ issue: state.issue, page: "1", page_size: "1", refresh: "0" });
+          if (state.issue === "image_unreferenced" && state.subset) params.set("image_subset", state.subset);
+          var response = await fetch("/api/format-review?" + params.toString(), { cache: "no-store" });
+          if (!response.ok) return;
+          var payload = await response.json();
+          if (payload && payload.counts) {
+            state.counts = Object.assign({}, state.counts, payload.counts);
+            renderTabs();
+          }
+        } catch (error) { /* counters are cosmetic; the list stays usable */ }
+      }
+
+      async function dismissGameReport(button) {
+        if (button.disabled) return;
+        var questionId = Number(button.dataset.qid);
+        var reportId = String(button.dataset.rid || "");
+        var revision = Number(button.dataset.rev);
+        if (!questionId || !reportId) return;
+        button.disabled = true;
+        try {
+          var response = await fetch(
+            "/api/questions/" + questionId + "/game-reports/" + encodeURIComponent(reportId),
+            {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json", "X-Local-Token": token() },
+              body: JSON.stringify({ status: "dismissed", expectedRevision: revision })
+            }
+          );
+          var result = await response.json().catch(function () { return {}; });
+          if (!response.ok) throw new Error(result.detail || result.message || "移除报错标记失败");
+          toast("已移除报错标记，历史记录已保留");
+          await load({ refresh: false, keepScroll: true });
+        } catch (error) {
+          window.alert("移除报错标记失败：" + (error.message || error));
+          button.disabled = false;
+        }
+      }
+
+      async function applyUnreferencedImageAction(button, action) {
+        if (button.disabled) return;
+        var questionId = Number(button.dataset.qid);
+        if (!questionId) return;
+        var confirmText = action === "embed"
+          ? "把这些图片写进题干？写完后它们会跟题面一起导出，位置可在编辑器里再调整。"
+          : "从这道题里删掉这些图片？题目本身保留，图片文件仍留在磁盘上。";
+        if (!window.confirm(confirmText)) return;
+        button.disabled = true;
+        try {
+          var response = await fetch("/api/format-review/unreferenced-image", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-Local-Token": token() },
+            body: JSON.stringify({ question_id: questionId, action: action })
+          });
+          var result = await response.json().catch(function () { return {}; });
+          if (!response.ok) throw new Error(result.detail || result.message || "处理失败");
+          toast(action === "embed" ? "已写进题干，导出时会一起排版" : "已从这道题里移除这些图片");
+          var resolvedItem = null;
+          for (var index = 0; index < state.items.length; index += 1) {
+            if (Number(state.items[index].id) === questionId) { resolvedItem = state.items[index]; break; }
+          }
+          var keepsOtherIssues = state.issue === "all"
+            && resolvedItem
+            && Array.isArray(resolvedItem.format_errors)
+            && resolvedItem.format_errors.some(function (code) { return code !== "image_unreferenced"; });
+          if (keepsOtherIssues) {
+            await load({ refresh: false, silent: true, keepScroll: true });
+          } else {
+            dropResolvedCard(questionId);
+            refreshCountsLater();
+          }
+        } catch (error) {
+          window.alert("处理失败：" + (error.message || error));
+          button.disabled = false;
+        }
+      }
+
+      async function resolveIssueReport(button) {
+        if (button.disabled) return;
+        var reportId = String(button.dataset.rid || "");
+        var status = String(button.dataset.status || "");
+        var revision = Number(button.dataset.rev);
+        if (!reportId || !status) return;
+        button.disabled = true;
+        try {
+          var response = await fetch(
+            "/api/question-issue-reports/" + encodeURIComponent(reportId),
+            {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json", "X-Local-Token": token() },
+              body: JSON.stringify({ status: status, expectedRevision: revision })
+            }
+          );
+          var result = await response.json().catch(function () { return {}; });
+          if (!response.ok) throw new Error(result.detail || result.message || "更新报错记录失败");
+          toast(status === "fixed" ? "已标记为修复" : "已忽略该报错");
+          await load({ refresh: false, keepScroll: true });
+        } catch (error) {
+          window.alert("更新报错记录失败：" + (error.message || error));
+          button.disabled = false;
+        }
+      }
+
+      async function repairFormulas() {
+        var button = document.getElementById("repairFormulasBtn");
+        if (button.disabled) return;
+        if (!window.confirm("将尝试安全修复公式异常，并清除候选题中的 [公式结构待核对] 标记。无法可靠修复的公式仍需人工核对，是否继续？")) {
+          return;
+        }
+        var original = button.textContent;
+        button.disabled = true;
+        button.textContent = "正在修复…";
+        try {
+          var response = await fetch("/api/questions/format-errors/repair-formulas", { method: "POST" });
+          var data = await response.json().catch(function () { return {}; });
+          if (!response.ok) throw new Error(data.detail || data.message || "批量公式修复失败");
+          var repaired = Number(data.repaired_count || 0);
+          var markersCleared = Number(data.review_marker_cleared_count || 0);
+          var remaining = Number(data.remaining_count || 0);
+          var failed = Array.isArray(data.failed) ? data.failed.length : 0;
+          toast("公式处理完成：修复 " + repaired + " 题，清除待核对标记 " + markersCleared +
+            " 题，仍需人工核对 " + remaining + " 题" + (failed ? "，失败 " + failed + " 题" : ""));
+          await load({ refresh: true, keepScroll: true });
+        } catch (error) {
+          window.alert("公式修复失败：" + (error.message || error));
+        } finally {
+          button.disabled = false;
+          button.textContent = original;
+        }
+      }
+
+      function deleteReason() {
+        if (state.issue === "image_unreferenced" || state.issue === "multifig" || state.issue === "recompare") {
+          return "image_review";
+        }
+        if (state.issue === "question_reported" || state.issue === "issue_reported") return "manual_delete";
+        return "format_review";
+      }
+
+      async function deleteUnchecked() {
+        if (state.deleting) return;
+        // state.deleteIds 收集的是「被取消勾选 = 要删除」的题，因此这里只能取命中的；
+        // 写成 !has(...) 会反过来删除勾选保留的题（2026-11-16 修复）。
+        var ids = state.items
+          .filter(function (item) { return state.deleteIds.has(item.id); })
+          .map(function (item) { return item.id; });
+        if (!ids.length) {
+          toast("所有题目都已勾选保留，没有需要删除的题");
+          return;
+        }
+        var issueLabel = currentIssue().label;
+        var message = ids.length === state.items.length
+          ? "你一道题都没有勾选，将删除「" + issueLabel + "」分类全部 " + ids.length + " 道题。删除后不可撤销（会保留审计快照）。确定继续？"
+          : "将在「" + issueLabel + "」分类里删除 " + ids.length + " 道题，保留 " + (state.items.length - ids.length) + " 道。删除后不可撤销（会保留审计快照）。确定继续？";
+        if (!window.confirm(message)) return;
+
+        state.deleting = true;
+        updateCounts();
+        var reason = deleteReason();
+        try {
+          var response = await fetch("/api/questions/delete-batch", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-Local-Token": token()
+            },
+            body: JSON.stringify({ ids: ids, reason: reason })
+          });
+          var result = await response.json().catch(function () { return {}; });
+          if (!response.ok) throw new Error(result.detail || result.message || ("HTTP " + response.status));
+          var deleted = Array.isArray(result.deleted) ? result.deleted : [];
+          var failed = Array.isArray(result.failed) ? result.failed : [];
+          var deletedIds = {};
+          deleted.forEach(function (entry) {
+            var id = typeof entry === "object" && entry ? entry.id : entry;
+            if (id != null) deletedIds[String(id)] = true;
+          });
+          toast("已删除 " + deleted.length + " 道" + (failed.length ? "，失败 " + failed.length + " 道" : "") + "，正在刷新列表…");
+          if (failed.length) console.warn("部分题目删除失败", failed);
+          state.deleting = false;
+          if (state.issue === "recompare" && state.recompare.data) {
+            state.recompare.data.items = state.recompare.data.items.filter(function (item) {
+              return !deletedIds[String(item.id)];
+            });
+            Object.keys(deletedIds).forEach(function (key) { state.deleteIds.delete(Number(key)); });
+            state.recompare.data.changed_count = state.recompare.data.items.filter(function (item) {
+              return (item.__codes || []).length > 0;
+            }).length;
+            state.counts.recompare = state.recompare.data.changed_count;
+            state.items = visibleRecompareItems();
+            render();
+          } else {
+            await load({ refresh: false, keepScroll: true });
+          }
+        } catch (error) {
+          state.deleting = false;
+          updateCounts();
+          window.alert("删除失败：" + (error.message || error));
+        }
+      }
+
+      function openLightbox(url) {
+        document.getElementById("lightboxImg").src = url;
+        document.getElementById("lightbox").classList.add("show");
+      }
+
+      /* ---------------- 事件绑定 ---------------- */
+
+      grid.addEventListener("click", function (event) {
+        var thumb = event.target.closest(".rc-thumb[data-full]");
+        if (thumb) {
+          openLightbox(thumb.getAttribute("data-full"));
+          return;
+        }
+        var button = event.target.closest("button[data-action]");
+        if (!button) return;
+        if (button.dataset.action === "dismiss-game-report") dismissGameReport(button);
+        else if (button.dataset.action === "resolve-issue-report") resolveIssueReport(button);
+        else if (button.dataset.action === "embed-unreferenced") applyUnreferencedImageAction(button, "embed");
+        else if (button.dataset.action === "detach-unreferenced") applyUnreferencedImageAction(button, "detach");
+      });
+
+      document.getElementById("rcChips").addEventListener("click", function (event) {
+        var chip = event.target.closest("[data-filter]");
+        if (!chip) return;
+        state.recompare.filter = chip.getAttribute("data-filter");
+        refreshRecompareItems();
+      });
+      document.getElementById("rcSearch").addEventListener("input", function (event) {
+        state.recompare.keyword = String(event.target.value || "").trim().toLowerCase();
+        refreshRecompareItems();
+      });
+      document.getElementById("rcReload").addEventListener("click", function () {
+        state.recompare.scope = document.getElementById("rcScope").value;
+        state.recompare.ids = document.getElementById("rcIds").value.trim();
+        load({ refresh: true });
+      });
+      document.getElementById("rcIds").addEventListener("keydown", function (event) {
+        if (event.key === "Enter") document.getElementById("rcReload").click();
+      });
+
+      document.getElementById("lightbox").addEventListener("click", function () {
+        this.classList.remove("show");
+      });
+      document.querySelectorAll(".footer .btn").forEach(function (button) {
+        if (button.id === "deleteBtn") return;
+        button.addEventListener("click", function () {
+          var source = button.id === "footerSelectAll"
+            ? document.getElementById("selectAllBtn")
+            : document.getElementById("invertBtn");
+          source.click();
+        });
+      });
+      document.getElementById("selectAllBtn").addEventListener("click", function () {
+        state.deleteIds.clear();
+        render();
+      });
+      // 反选：勾选保留 ↔ 标记删除 互换。题量大时先取消勾选少数要保留的题，
+      // 再点反选，剩下的题就全部进入删除集合，不用逐题点。
+      document.getElementById("invertBtn").addEventListener("click", function () {
+        if (!state.items.length) return;
+        var toDelete = [];
+        state.items.forEach(function (item) {
+          if (!state.deleteIds.has(item.id)) toDelete.push(item.id);
+        });
+        state.deleteIds.clear();
+        toDelete.forEach(function (id) { state.deleteIds.add(id); });
+        render();
+      });
+      document.getElementById("deleteBtn").addEventListener("click", deleteUnchecked);
+      document.getElementById("reloadBtn").addEventListener("click", function () {
+        load({ refresh: true });
+      });
+      document.getElementById("repairFormulasBtn").addEventListener("click", repairFormulas);
+      document.getElementById("subsetSelect").addEventListener("change", function (event) {
+        if (state.loading) return;
+        state.subset = event.target.value;
+        state.page = 1;
+        syncUrl();
+        load({ refresh: false });
+      });
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") document.getElementById("lightbox").classList.remove("show");
+      });
+
+      syncUrl();
+      renderTabs();
+      load({ refresh: true });
+    })();
+  </script>
+</body>
+</html>

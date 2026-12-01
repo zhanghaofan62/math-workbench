@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<link rel="stylesheet" href="/static/css/local-base.css">
+<script src="/static/js/local-math.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PDF 识别审核 · 题库工作台</title>
+  
+  
+  <link rel="stylesheet" href="/static/css/app.css">
+  <style>
+    :root { color-scheme: light; }
+    body { font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+    .rv-card { background:#fff; border:1px solid #e2e8f0; border-radius:14px; }
+    .rv-chip { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px;
+               font-size:12px; line-height:20px; background:#eef2ff; color:#3730a3; }
+    .rv-chip.warn { background:#fef3c7; color:#92400e; }
+    .rv-chip.bad { background:#fee2e2; color:#991b1b; }
+    .rv-chip.ok { background:#dcfce7; color:#166534; }
+    .rv-q { transition: box-shadow .15s ease; }
+    .rv-q.is-flag { box-shadow: 0 0 0 2px #f97316 inset; }
+    .rv-q-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+    .rv-content img, .rv-answer img { max-width:100%; height:auto; border:1px solid #e5e7eb; border-radius:6px; background:#fff; }
+    .rv-thumbs { display:flex; flex-wrap:wrap; gap:8px; }
+    .rv-thumbs img { max-height:132px; border:1px solid #e5e7eb; border-radius:8px; background:#fff; cursor:zoom-in; }
+    .rv-pages { position:sticky; top:12px; max-height:calc(100vh - 24px); overflow:auto; }
+    .rv-page-img { width:100%; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:10px; }
+    .rv-answer { background:#fff7f7; border-left:3px solid #fca5a5; padding:8px 12px; border-radius:6px; }
+    .rv-note { width:100%; font-size:13px; border:1px solid #e2e8f0; border-radius:8px; padding:6px 8px; }
+    .rv-serial { font-weight:700; color:#1e293b; }
+    @media (max-width: 1100px) { .rv-pages { position:static; max-height:none; } }
+  </style>
+</head>
+<body class="bg-slate-100 min-h-screen">
+<main class="max-w-[1600px] mx-auto p-4 space-y-4">
+  <header class="rv-card p-4">
+    <div class="flex flex-wrap items-center gap-3 justify-between">
+      <div>
+        <p class="text-xs tracking-wide text-slate-500">录题工作台 · 模块一</p>
+        <h1 class="text-xl font-bold text-slate-800">PDF 识别审核页（只读 · 不入库）</h1>
+        <p id="rvSubtitle" class="text-sm text-slate-500">正在加载归档…</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="rvDocSelect" class="text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white"></select>
+        <button id="rvExportBtn" class="text-sm px-3 py-2 rounded-lg bg-slate-800 text-white" type="button">导出标注 JSON</button>
+        <button id="rvClearBtn" class="text-sm px-3 py-2 rounded-lg border border-slate-300 bg-white" type="button">清空标注</button>
+      </div>
+    </div>
+    <div id="rvSummary" class="mt-3 flex flex-wrap gap-2"></div>
+    <div id="rvWarnings" class="mt-2 space-y-1 text-sm text-amber-700"></div>
+  </header>
+
+  <section id="rvDropped" class="rv-card p-4 hidden">
+    <h2 class="font-semibold text-slate-800">按规则舍弃的题目（四个选项全是图片的选择题）</h2>
+    <p class="text-xs text-slate-500 mt-1">规则：这类题选项只有图片，入库后组卷与打印都排不出来，所以拆题任务会直接跳过。列在这里供核对，本次未写入题库。</p>
+    <div id="rvDroppedList" class="mt-3 space-y-2"></div>
+  </section>
+
+  <section id="rvFiguresSection" class="rv-card p-4 hidden">
+    <h2 class="font-semibold text-slate-800">补图结果（版面分析找到、但未自动归属的图形）</h2>
+    <p class="text-xs text-slate-500 mt-1">说明：OCR 基本不给图形坐标，这一节是「单独问版面分析」找回的图。<strong>补图一律不自动绑定</strong>——版面分析给出的框还不稳定（可能把题干、答案、水印框进来），错图比缺图更糟，所以全部留在这里由老师核对后再用。</p>
+    <div id="rvFiguresList" class="mt-3"></div>
+  </section>
+
+  <section id="rvOcrSection" class="rv-card p-4 hidden">
+    <details>
+      <summary class="font-semibold text-slate-800 cursor-pointer">OCR 合并原文（拆题输入，供对照）</summary>
+      <pre id="rvOcrText" class="mt-2 text-xs text-slate-600 whitespace-pre-wrap break-words max-h-[420px] overflow-auto bg-slate-50 p-3 rounded-lg"></pre>
+    </details>
+  </section>
+
+  <div class="grid gap-4" style="grid-template-columns: minmax(0,1fr) 420px;">
+    <section id="rvQuestions" class="space-y-3"></section>
+    <aside class="rv-card p-3 rv-pages">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="font-semibold text-sm text-slate-700">原始 PDF 页面</h2>
+        <span id="rvPageHint" class="text-xs text-slate-400">点题目右侧「看原页」定位</span>
+      </div>
+      <div id="rvPages" class="space-y-2"></div>
+    </aside>
+  </div>
+</main>
+<script src="/static/lib/katex/katex.min.js"></script>
+<script src="/static/js/katex-math-guard.js"></script>
+
+<script src="/static/lib/dompurify/purify.min.js"></script>
+  <script src="/static/js/question-render.js"></script>
+<script src="/static/js/pdf-import-review.js"></script>
+</body>
+</html>

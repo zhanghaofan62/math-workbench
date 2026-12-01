@@ -1,0 +1,3963 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<link rel="stylesheet" href="/static/css/local-base.css">
+<script src="/static/js/local-math.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>模块七：作业批改 · 出题与批改</title>
+
+<link rel="stylesheet" href="/static/css/question-render.css">
+<style>
+  :root { --line:#d9dde7; --muted:#667085; --brand:#7c3aed; --bg:#f8f6ff; --ink:#1f2937; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:"Microsoft YaHei","Noto Sans SC",system-ui,sans-serif; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:14px 22px; background:#fff; border-bottom:1px solid var(--line); }
+  header h1 { margin:0; font-size:17px; }
+  header nav a { color:var(--brand); text-decoration:none; font-size:13px; margin-left:14px; }
+  .toolbar { display:flex; align-items:center; gap:10px; padding:12px 22px; background:#fff; border-bottom:1px solid var(--line); }
+  button { font:inherit; min-height:32px; padding:5px 12px; border:1px solid var(--line); border-radius:8px; background:#fff; cursor:pointer; }
+  button.primary { background:var(--brand); border-color:var(--brand); color:#fff; }
+  button.ghost { color:var(--brand); border-color:#ddd6fe; background:#faf5ff; }
+  button:disabled { opacity:.55; cursor:not-allowed; }
+  input, select { font:inherit; min-height:32px; padding:4px 8px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  .muted { color:var(--muted); font-size:12px; }
+  .layout { display:grid; grid-template-columns:270px minmax(0,1fr); gap:12px; padding:12px 18px 24px; align-items:start; }
+  .panel { background:#fff; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  .panel-head { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 12px; border-bottom:1px solid var(--line); }
+  .panel-head h2 { margin:0; font-size:13px; }
+  .list { max-height:calc(100vh - 190px); overflow:auto; }
+  .list-item { padding:9px 12px; border-bottom:1px solid #f1f2f6; cursor:pointer; }
+  .list-item:hover { background:#f8f7ff; }
+  .list-item.active { background:#f3edff; box-shadow:inset 3px 0 0 var(--brand); }
+  .list-item b { display:block; font-size:13px; font-weight:600; }
+  .list-item span { font-size:11px; color:var(--muted); }
+  .empty { padding:36px 16px; text-align:center; color:var(--muted); font-size:13px; }
+  .detail { padding:12px 14px 16px; }
+  .detail-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-bottom:10px; }
+  .detail-head h2 { margin:0; font-size:15px; }
+  .nav-chips { display:flex; flex-wrap:wrap; gap:4px; }
+  .chip { min-height:24px; padding:2px 9px; font-size:12px; border-radius:999px; border:1px solid var(--line); background:#fff; cursor:pointer; }
+  .chip.on { background:var(--brand); border-color:var(--brand); color:#fff; }
+  /* 题号颜色 = 那道题的批改结果：绿=对、黄=半对、红=错/不会、灰=忽略；没批改保持白底。
+     选中的题号用同色实心填充，既有状态色又能看出「当前正在看哪一题」。
+     颜色和右侧「批改」按钮、卡片左边框保持一致，老师不用记两套颜色。 */
+  .chip[data-verdict="correct"] { background:#ecfdf3; border-color:#a6f4c5; color:#067647; }
+  .chip[data-verdict="correct"].on { background:#067647; border-color:#067647; color:#fff; }
+  .chip[data-verdict="half"], .chip[data-verdict="calc_half"] { background:#fffaeb; border-color:#fedf89; color:#b54708; }
+  .chip[data-verdict="half"].on, .chip[data-verdict="calc_half"].on { background:#b54708; border-color:#b54708; color:#fff; }
+  .chip[data-verdict="stuck"] { background:#eff8ff; border-color:#84caff; color:#175cd3; }
+  .chip[data-verdict="stuck"].on { background:#175cd3; border-color:#175cd3; color:#fff; }
+  .chip[data-verdict="wrong"], .chip[data-verdict="calc_wrong"] { background:#fef3f2; border-color:#fda29b; color:#b42318; }
+  .chip[data-verdict="wrong"].on, .chip[data-verdict="calc_wrong"].on { background:#b42318; border-color:#b42318; color:#fff; }
+  .chip[data-verdict="ignored"] { background:#f2f4f7; border-color:#d0d5dd; color:#667085; }
+  .chip[data-verdict="ignored"].on { background:#667085; border-color:#667085; color:#fff; }
+  /* 没写/没拍到：黑色（老师 2026-11-30 定的颜色），和忽略的灰区分开 */
+  .chip[data-verdict="not_written"] { background:#f9fafb; border-color:#d0d5dd; color:#000; }
+  .chip[data-verdict="not_written"].on { background:#000; border-color:#000; color:#fff; }
+  .chip-legend { display:inline-flex; flex-wrap:wrap; align-items:center; gap:2px 8px; margin-left:auto; font-size:11px; color:var(--muted); }
+  .chip-legend span { display:inline-flex; align-items:center; gap:3px; white-space:nowrap; }
+  .chip-legend i { display:inline-block; width:8px; height:8px; border-radius:50%; background:#98a2b3; }
+  .chip-legend i.correct { background:#12b76a; }
+  .chip-legend i.half { background:#f79009; }
+  .chip-legend i.wrong { background:#f04438; }
+  .chip-legend i.ignored { background:#98a2b3; }
+  .chip-legend i.stuck { background:#175cd3; }
+  .chip-legend i.not_written { background:#000; }
+  .panes { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.05fr); gap:10px; }
+  .pane { border:1px solid var(--line); border-radius:10px; background:#fff; position:relative; height:calc(100vh - 258px); min-height:420px; overflow:auto; }
+  .pane-head { position:sticky; top:0; z-index:2; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 11px; font-size:12px; background:#fbfaff; border-bottom:1px solid var(--line); }
+  .work-item { padding:10px 11px; border-bottom:1px dashed #eceef4; }
+  .work-item:last-child { border-bottom:0; }
+  .work-item .qtag, .ans-item .qtag { display:inline-block; min-width:22px; padding:1px 7px; margin-right:6px; border-radius:6px; background:#f3edff; color:var(--brand); font-size:11px; font-weight:600; }
+  .work-item img { width:100%; margin-top:6px; border:1px solid var(--line); border-radius:6px; background:#fff; }
+  .work-missing { padding:22px 10px; text-align:center; color:var(--muted); font-size:12px; border:1px dashed #e3e6ee; border-radius:8px; background:#fcfcff; margin-top:6px; }
+  .ans-item { padding:10px 12px 14px; border-bottom:1px dashed #eceef4; }
+  .ans-item:last-child { border-bottom:0; }
+  .ans-item .stem { font-size:13px; line-height:1.85; }
+  .ans-item .stem img { max-width:100%; max-height:150px; display:block; margin:6px 0; }
+  /* 答案解析里的配图：限高，避免一张坐标图撑满整屏；点击仍可看原图 */
+  .ans-block img { max-width:100%; max-height:180px; width:auto; height:auto; object-fit:contain; display:block; margin:8px 0; border-radius:4px; cursor:zoom-in; }
+  .ans-block { margin-top:8px; padding:8px 10px; border-radius:8px; font-size:12.5px; line-height:1.85; }
+  .ans-block.answer { background:#ecfdf3; color:#065f46; }
+  .ans-block.detail { background:#f8fafc; color:#334155; }
+  .ans-block.analysis { background:#fff7ed; color:#7c2d12; }
+  .ans-block .lab { display:block; font-size:11px; font-weight:600; opacity:.75; margin-bottom:2px; }
+  .katex-display { margin:.2em 0 !important; }
+  /* 学生作答：每页整页原图完整显示（高度按视口收敛，一屏能看完整页） */
+  .page-shot { padding:10px 11px 14px; border-bottom:1px dashed #eceef4; }
+  .page-shot:last-child { border-bottom:0; }
+  .page-shot-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; font-size:12px; }
+  .shot-label { display:inline-flex; align-items:center; gap:8px; min-width:0; flex-wrap:wrap; }
+  /* 照片转正：学生/家长拍横、拍倒的照片，老师点一下就在原图上转 90°（可反复转） */
+  .photo-tools { display:inline-flex; align-items:center; gap:4px; flex:0 0 auto; }
+  .photo-tools button { min-height:24px; padding:1px 8px; font-size:12px; line-height:1.4; border-radius:7px; }
+  .photo-tools button:disabled { opacity:.4; cursor:not-allowed; }
+  .page-frame { display:flex; justify-content:center; border:1px solid var(--line); border-radius:8px; overflow:hidden; background:#fff; }
+  .page-frame > img { display:block; width:auto; height:auto; max-width:100%; max-height:calc(100vh - 350px); object-fit:contain; }
+  .page-missing { margin-top:6px; padding:20px 10px; text-align:center; color:var(--muted); font-size:12px; border:1px dashed #e3e6ee; border-radius:8px; background:#fcfcff; }
+  /* 左侧照片缩放（2026-11-20 老师反馈）：
+     电脑端左栏窄，整页照片被压得看不清；平板是单栏满宽，100% 就刚好。
+     所以默认仍是 100% = 适应栏宽（CSS 上面的 fit 规则），只有老师主动放大时才进入
+     .zoomed：照片按比例变宽、去掉 max-height 限制，整栏横向滚动，边框跟着照片走。
+     内联 width 由 applyPhotoZoom() 按「fit 时的显示宽度 × 倍数」算出，窗口变化会重算。 */
+  .pane.zoomed .page-shot { width:max-content; min-width:100%; }
+  .pane.zoomed .page-frame { display:block; width:max-content; margin:0 auto; overflow:visible; }
+  .pane.zoomed .page-frame > img { max-width:none; max-height:none; }
+  .pane.zoomed .page-shot-head { justify-content:flex-start; gap:10px; }
+  .pane.zoomed .pane-head { left:0; }
+  .zoom-tools { display:inline-flex; align-items:center; gap:4px; flex:0 0 auto; }
+  .zoom-tools[hidden] { display:none; }
+  .zoom-tools button { min-height:24px; padding:1px 8px; font-size:12px; line-height:1.4; border-radius:7px; }
+  .zoom-tools button:disabled { opacity:.4; cursor:not-allowed; }
+  .zoom-value { min-width:44px; text-align:center; font-size:11px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .zoom-value.on { color:var(--brand); font-weight:600; }
+  @media (max-width:640px) { .pane-sub { display:none; } }
+  /* 整批照片上传后的 AI 认题提示（漏题 / 重复 / 没认出来） */
+  .msg { margin:0 11px 10px; padding:9px 11px; font-size:12px; line-height:1.7; border-radius:9px; border:1px solid var(--line); background:#fcfcff; }
+  .msg.ok { color:#067647; background:#ecfdf5; border-color:#a7f3d0; }
+  .msg.warn { color:#b54708; background:#fffaeb; border-color:#fedf89; }
+  .msg.err { color:#b42318; background:#fef3f2; border-color:#fecdca; }
+  .msg.run { color:#7c3aed; background:#f5f3ff; border-color:#ddd6fe; }
+  /* 逐题批改：对 / 半对 / 不会 / 错 / 忽略 + 备注 */
+  .grade-row { display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin:7px 0 5px; }
+  .grade-row .lbl { font-size:11px; color:var(--muted); margin-right:2px; }
+  .grade-btn { min-height:25px; padding:2px 9px; font-size:12px; border-radius:999px; }
+  .grade-btn.on[data-verdict="correct"] { background:#12b76a; border-color:#12b76a; color:#fff; }
+  .grade-btn.on[data-verdict="half"], .grade-btn.on[data-verdict="calc_half"] { background:#f79009; border-color:#f79009; color:#fff; }
+  .grade-btn.on[data-verdict="stuck"] { background:#175cd3; border-color:#175cd3; color:#fff; }
+  .grade-btn.on[data-verdict="not_written"] { background:#000; border-color:#000; color:#fff; }
+  .grade-btn.on[data-verdict="wrong"], .grade-btn.on[data-verdict="calc_wrong"] { background:#f04438; border-color:#f04438; color:#fff; }
+  .grade-btn.on[data-verdict="ignored"] { background:#98a2b3; border-color:#98a2b3; color:#fff; }
+  .grade-status { font-size:11px; color:var(--muted); margin-left:2px; }
+  .grade-note { display:block; width:100%; min-height:34px; margin-top:2px; padding:5px 8px; font:inherit; font-size:12.5px; line-height:1.55; color:var(--ink); border:1px solid var(--line); border-radius:8px; background:#fff; resize:vertical; }
+  .grade-note:focus { outline:none; border-color:#c4b5fd; box-shadow:0 0 0 2px rgba(124,58,237,.12); }
+  /* 选择题：记下学生实际选了哪几项（A-F），批改报告据此写「选了 X、正确 Y」 */
+  .choice-pick-row { display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin:4px 0 2px; }
+  .choice-pick-row .lbl { font-size:11px; color:var(--muted); margin-right:2px; }
+  .pick-btn { min-width:26px; min-height:24px; padding:1px 7px; font-size:12px; border-radius:7px; }
+  .pick-btn.on { background:#ede9fe; border-color:#c4b5fd; color:#5b21b6; font-weight:600; }
+  .choice-pick-row .hint { font-size:11px; color:var(--muted); }
+  .ans-item[data-grade="correct"] { box-shadow:inset 3px 0 0 #12b76a; }
+  .ans-item[data-grade="half"], .ans-item[data-grade="calc_half"] { box-shadow:inset 3px 0 0 #f79009; }
+  .ans-item[data-grade="stuck"] { box-shadow:inset 3px 0 0 #175cd3; }
+  .ans-item[data-grade="not_written"] { box-shadow:inset 3px 0 0 #000; }
+  .ans-item[data-grade="wrong"], .ans-item[data-grade="calc_wrong"] { box-shadow:inset 3px 0 0 #f04438; }
+  .ans-item[data-grade="ignored"] { box-shadow:inset 3px 0 0 #98a2b3; }
+  .grade-summary { font-size:12px; color:var(--muted); }
+  dialog { border:0; border-radius:14px; padding:0; width:min(960px,94vw); max-height:92vh; box-shadow:0 18px 60px rgba(15,23,42,.25); }
+  /* 新建作业：级联层级多（学科网最多 7 级）+ 已选 chips，弹窗要够大，不然右栏一直在小框里滚 */
+  #createDialog { width:min(1340px,97vw); max-height:95vh; }
+  #createDialog .dlg-body { grid-template-columns:320px minmax(0,1fr); gap:20px; padding:16px 20px; }
+  dialog::backdrop { background:rgba(15,23,42,.45); }
+  .dlg-head { display:flex; align-items:center; justify-content:space-between; padding:14px 18px; border-bottom:1px solid var(--line); }
+  .dlg-head h2 { margin:0; font-size:15px; }
+  .dlg-body { padding:14px 18px; display:grid; grid-template-columns:300px minmax(0,1fr); gap:16px; }
+  .field { margin-bottom:10px; }
+  .field label { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; }
+  .field input, .field select { width:100%; }
+  /* --- 新建作业：复用「新建讲义」的知识点树 + 已选 chips（每点出题数） --- */
+  .concept-box { border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .concept-tabs { display:flex; gap:6px; padding:8px 8px 0; background:#fbfaff; }
+  .concept-tabs button { flex:1; min-height:28px; padding:4px 8px; font-size:12px; color:var(--muted); background:#fff; }
+  .concept-tabs button.on { background:#f3edff; border-color:#c4b5fd; color:var(--brand); font-weight:600; }
+  .concept-tools { display:flex; flex-wrap:wrap; gap:6px; padding:8px; border-bottom:1px solid var(--line); background:#fbfaff; }
+  .concept-tools input { flex:1 1 180px; min-width:0; }
+  /* 逐级下拉：和模块二 / 备课台同款的「第 N 级」级联选择器 */
+  .cascade { max-height:34vh; overflow:auto; padding:8px; border-bottom:1px solid var(--line); }
+  #createDialog .cascade { max-height:46vh; }
+  #createDialog .search-hits { max-height:34vh; }
+  .cascade .lvl { margin-bottom:7px; }
+  .cascade .lvl > span { display:block; font-size:10px; color:var(--muted); margin-bottom:2px; }
+  .cascade .lvl select { width:100%; min-height:28px; padding:3px 6px; font-size:12px; }
+  .cascade .path { margin-top:2px; padding:5px 8px; border-radius:8px; background:#f8f6ff; border:1px solid #ece7fb; font-size:11px; color:#5b21b6; line-height:1.6; }
+  .cascade .path b { font-weight:600; }
+  .cascade .path .lv { color:var(--muted); font-weight:400; }
+  .cascade .pick-row { display:flex; align-items:center; gap:8px; margin-top:7px; padding-top:7px; border-top:1px dashed var(--line); }
+  .cascade .pick-row .name { flex:1; min-width:0; font-size:12px; font-weight:600; color:#5b21b6; }
+  .cascade .pick-row .name small { display:block; font-weight:400; color:var(--muted); font-size:10.5px; }
+  .search-hits { max-height:30vh; overflow:auto; border-bottom:1px solid var(--line); background:#fff; }
+  .search-hits .hit { display:flex; align-items:center; gap:6px; padding:5px 9px; border-bottom:1px solid #f4f4f8; font-size:12px; cursor:pointer; }
+  .search-hits .hit:hover { background:#faf9ff; }
+  .search-hits .hit.on { background:#f6f1ff; }
+  .search-hits .hit .p { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .search-hits .hit .p small { display:block; color:var(--muted); font-size:10.5px; }
+  .concept-chips { padding:8px; }
+  .concept-chips .head { display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; font-size:12px; font-weight:600; }
+  .chip-row { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:6px 8px; margin-bottom:5px; border:1px solid #ddd6fe; border-radius:8px; background:#faf5ff; font-size:12px; }
+  .chip-row .name { flex:1 1 100%; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:600; color:#5b21b6; }
+  .chip-row .name small { display:block; font-weight:400; color:var(--muted); font-size:10.5px; }
+  .chip-count { display:inline-flex; align-items:center; gap:3px; font-size:11px; color:var(--muted); white-space:nowrap; }
+  .chip-count input { width:46px; min-height:26px; padding:2px 5px; text-align:right; border-color:#ddd6fe; color:#5b21b6; }
+  .chip-level { display:inline-flex; align-items:center; gap:3px; font-size:11px; color:var(--muted); white-space:nowrap; }
+  .chip-level select { min-height:26px; padding:1px 4px; font-size:11px; border-color:#ddd6fe; color:#5b21b6; max-width:132px; }
+  .chip-avail { font-size:10.5px; color:var(--muted); white-space:nowrap; }
+  .chip-avail.warn { color:#b54708; }
+  .chip-avail b { color:#5b21b6; }
+  .chip-avail.warn b { color:#b54708; }
+  .chip-move { min-height:24px; padding:2px 7px; font-size:11px; color:var(--muted); }
+  .chip-del { min-height:24px; padding:2px 7px; font-size:11px; color:#b42318; border-color:#f3c4c0; }
+  /* 抽题过滤：不出这个学生出过的题 / 按学生年级设上限。
+     选择器必须比 `.field label { display:block }` / `.field input { width:100% }`
+     更具体，否则复选框会被撑满整行。 */
+  .filter-box { border:1px solid var(--line); border-radius:10px; background:#fcfcff; padding:8px 10px; }
+  .filter-box .filter-line { display:flex; align-items:center; gap:6px; margin:0 0 2px; font-size:12px; line-height:1.75; color:var(--ink); }
+  .filter-box .filter-line input[type=checkbox] { flex:none; width:auto; min-height:0; margin:0; }
+  .filter-box .filter-line input[type=number] { width:58px; min-height:24px; margin:0 2px; padding:1px 5px; font-size:11.5px; }
+  .filter-box .filter-line.sub { padding-left:20px; color:var(--muted); font-size:11.5px; }
+  .filter-hint { margin:4px 0 0; font-size:11px; color:var(--muted); line-height:1.65; }
+  .filter-hint.warn { color:#b54708; }
+  .opt-details { margin-top:8px; border-top:1px dashed var(--line); padding-top:6px; }
+  .opt-details summary { cursor:pointer; font-size:11.5px; color:var(--muted); }
+  .opt-grid { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:6px 0; font-size:11.5px; }
+  .opt-grid select, .opt-grid input { min-height:26px; font-size:11.5px; }
+  .dlg-foot { display:flex; align-items:center; gap:12px; padding:12px 18px; border-top:1px solid var(--line); background:#fcfcff; }
+  .dlg-foot .spacer { flex:1; }
+  .status { font-size:12px; }
+  .status.err { color:#b42318; }
+  .status.ok { color:#067647; }
+  .tag { display:inline-block; padding:1px 7px; border-radius:999px; font-size:11px; border:1px solid #d0d5dd; background:#f9fafb; color:#475467; }
+  .tag.done { color:#067647; border-color:#abefc6; background:#ecfdf3; }
+  .tag.wait { color:#b54708; border-color:#fedf89; background:#fffaeb; }
+  .tag.paper { color:#5b21b6; border-color:#ddd6fe; background:#f5f3ff; }
+  /* 「组卷导出」从纯标签变成按钮（2026-11-29 老师要求）：点它把这批题载入模块二重新排序。
+     必须覆盖全局 button 的 min-height / padding，否则胶囊会比旁边的「待上传」高一截。 */
+  .tag-link { min-height:0; padding:1px 8px; font:inherit; font-size:11px; line-height:1.6; border-radius:999px; cursor:pointer; }
+  .tag-link:hover { background:#ede9fe; border-color:#c4b5fd; }
+  .tag-link:focus-visible { outline:2px solid var(--brand); outline-offset:1px; }
+  .tag.split { color:#5b21b6; border-color:#c4b5fd; background:#ede9fe; }
+  .tag.grading { color:#175cd3; border-color:#b2ddff; background:#eff8ff; }
+  button.mini { min-height:22px; padding:1px 8px; font-size:11px; line-height:1.6; border-radius:999px; }
+  /* 左栏按学生分组（2026-11-28 老师要求）：组头 = 学生名 + 几份/待批/待传，
+     点组头展开，展开后的全是他一个人的作业；默认收起，展开状态记 localStorage。 */
+  .student-group { border-bottom:1px solid #eceef4; }
+  .student-group:last-child { border-bottom:0; }
+  .student-head { display:flex; align-items:center; gap:6px; width:100%; padding:9px 12px; border:0; border-radius:0; background:#fff; text-align:left; cursor:pointer; }
+  .student-head:hover { background:#f8f7ff; }
+  .student-head[aria-expanded="true"] { background:#faf8ff; }
+  .stu-caret { flex:0 0 auto; width:10px; color:var(--muted); font-size:11px; }
+  .stu-name { flex:1 1 auto; min-width:0; font-size:13px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .student-head[aria-expanded="true"] .stu-name { color:var(--brand); }
+  .stu-meta { flex:0 0 auto; font-size:11px; color:var(--muted); white-space:nowrap; }
+  .student-homeworks { display:none; }
+  .student-group.open .student-homeworks { display:block; }
+  .student-homeworks .list-item { padding-left:30px; background:#fdfcff; }
+  .student-homeworks .list-item:hover { background:#f5f1ff; }
+  .student-homeworks .list-item.active { background:#f3edff; }
+  /* 今日已上传（2026-11-30 老师要求）：进模块七一进来就能看到今天是谁交了作业，
+     这些人按最近上传时间置顶；其他学生放在下面单独一段，不混在一起排序。 */
+  .list-section { display:flex; align-items:center; gap:6px; padding:7px 12px 5px; margin:0; font-size:11.5px; font-weight:600; color:#067647; background:#f6fef9; border-bottom:1px solid #d1fadf; }
+  .list-section b { font-weight:700; }
+  .list-section .list-section-meta { margin-left:auto; font-size:11px; font-weight:400; color:#3f6212; white-space:nowrap; }
+  .list-section.other { color:var(--muted); font-weight:500; background:#fbfbfd; border-top:1px solid #eceef4; border-bottom:1px solid #eceef4; }
+  .stu-today { flex:0 0 auto; padding:0 6px; border-radius:999px; font-size:10.5px; line-height:16px; color:#067647; background:#ecfdf3; border:1px solid #abefc6; }
+  .tag.today { color:#067647; border-color:#abefc6; background:#ecfdf3; }
+  .list-empty-today { padding:10px 12px 12px; font-size:11.5px; color:var(--muted); border-bottom:1px solid #eceef4; background:#fcfcff; }
+  .photo-day-head { margin:14px 0 4px; padding:7px 2px 0; border-top:1px dashed #c4b5fd; font-size:12px; font-weight:700; color:#5b21b6; }
+  .photo-day-head:first-child { margin-top:0; padding-top:0; border-top:0; }
+  /* 出题预览：删掉不想要的题 */
+  #stepPreview { display:none; padding:14px 18px; }
+  #stepPreview.on { display:block; }
+  .pv-bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:10px; }
+  .pv-bar .spacer { flex:1; }
+  .pv-list { max-height:62vh; overflow:auto; border:1px solid var(--line); border-radius:10px; }
+  .pv-item { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; padding:10px 12px; border-bottom:1px solid #f1f2f6; }
+  .pv-item:last-child { border-bottom:0; }
+  .pv-meta { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-bottom:5px; font-size:11px; color:var(--muted); }
+  .pv-meta .qtag { background:#f3edff; color:var(--brand); padding:1px 7px; border-radius:6px; font-weight:600; }
+  .pv-item .stem { font-size:12.5px; line-height:1.85; }
+  .pv-item .stem img { max-width:100%; max-height:110px; display:block; margin:4px 0; }
+  .pv-brief { margin-top:6px; padding:4px 8px; border-radius:6px; background:#ecfdf3; color:#065f46; font-size:11.5px; line-height:1.65; }
+  .pv-brief .lab { display:inline-block; margin-right:4px; font-weight:600; opacity:.75; }
+  .pv-brief p { margin:0; }
+  .pv-tools { display:flex; flex-direction:column; align-self:start; gap:5px; }
+  .pv-tools button { min-height:26px; padding:2px 9px; font-size:12px; }
+  .pv-swap { color:var(--brand); border-color:#ddd6fe; background:#faf5ff; }
+  .pv-del { min-height:26px; padding:2px 9px; font-size:12px; color:#b42318; border-color:#f3c4c0; background:#fff; }
+  .pv-item.swapping { background:#fbf9ff; }
+  .pv-empty { padding:28px; text-align:center; color:var(--muted); font-size:13px; }
+  /* 缺题提示：只是一句中性提示，不是错误；老师可以「知道了」收起 */
+  .pv-note { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:10px; padding:7px 10px; border:1px solid #fedf89; border-radius:8px; background:#fffaeb; color:#7a4b00; font-size:11.5px; line-height:1.6; }
+  .pv-note[hidden] { display:none; }
+  .pv-note .lab { flex:0 0 auto; padding:0 6px; border-radius:5px; background:#fef0c7; color:#7a4b00; font-weight:600; }
+  .pv-note #pvShortageText { flex:1 1 320px; min-width:0; }
+  .pv-note-close { min-height:24px; padding:1px 9px; font-size:11px; color:#7a4b00; border-color:#fedf89; background:#fff; }
+  .pv-foot { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-top:12px; }
+  .pv-foot .spacer { flex:1; }
+  /* 详情页：编辑作业模式（对标备课台「编辑讲义」） */
+  .edit-bar { display:none; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 10px; padding:8px 10px; border:1px dashed #c4b5fd; border-radius:8px; background:#faf5ff; font-size:12px; }
+  #detail.edit-mode .edit-bar { display:flex; }
+  .q-tools { display:none; gap:4px; margin-left:8px; }
+  #detail.edit-mode .q-tools { display:inline-flex; }
+  .q-tools button { min-height:22px; padding:0 8px; font-size:11px; }
+  .q-tools .del { color:#b42318; border-color:#f3c4c0; }
+  .q-tools .rep { color:var(--brand); border-color:#ddd6fe; background:#faf5ff; }
+  /* 换题 / 加题弹窗：与备课台同源的题库筛选 + QuestionRender */
+  #pickDialog { width:min(1080px,96vw); }
+  .pick-grid { display:grid; grid-template-columns:270px minmax(0,1fr); gap:14px; padding:14px 18px; }
+  /* 换题的知识点范围也用「第 N 级」逐级下拉，和新建作业同一套手感 */
+  .pick-cascade { display:flex; flex-direction:column; gap:5px; padding:6px; border:1px solid var(--line); border-radius:8px; background:#fbfaff; max-height:38vh; overflow:auto; }
+  .pick-cascade .lvl > span { display:block; font-size:10px; color:var(--muted); margin-bottom:1px; }
+  .pick-cascade .lvl select { width:100%; min-height:26px; padding:2px 4px; font-size:11.5px; }
+  .pick-path { margin:4px 0 0; padding:4px 7px; border-radius:7px; background:#f8f6ff; border:1px solid #ece7fb; font-size:11px; color:#5b21b6; line-height:1.6; }
+  .pick-path .muted { color:var(--muted); }
+  .pick-filters { display:flex; flex-direction:column; gap:8px; font-size:12px; }
+  .pick-filters label { display:block; font-size:11px; color:var(--muted); margin-bottom:3px; }
+  .pick-filters input, .pick-filters select { width:100%; }
+  .pick-results { max-height:62vh; overflow:auto; border:1px solid var(--line); border-radius:10px; }
+  .pick-item { display:block; width:100%; text-align:left; padding:9px 11px; border:0; border-bottom:1px solid #f1f2f6; background:#fff; cursor:pointer; }
+  .pick-item:hover { background:#f8f7ff; }
+  .pick-item:last-child { border-bottom:0; }
+  .pick-item .meta { font-size:11px; color:var(--muted); margin-bottom:4px; }
+  .pick-item .stem { font-size:12.5px; line-height:1.8; }
+  .pick-item .stem img { max-width:100%; max-height:90px; display:block; }
+  .pick-empty { padding:24px; text-align:center; color:var(--muted); font-size:12px; }
+  @media (max-width:1000px) {
+    .layout { grid-template-columns:1fr; }
+    .list { max-height:240px; }
+    .panes { grid-template-columns:1fr; }
+    .pane { height:52vh; }
+    .page-frame > img { max-height:calc(52vh - 86px); }
+    .dlg-body, .pick-grid, #createDialog .dlg-body { grid-template-columns:1fr; }
+    #createDialog .cascade { max-height:38vh; }
+  }
+
+  /* ---------- 模块七双选项卡：出题与批改 / 选填批改（2026-11-26） ---------- */
+  .toolbar { flex-wrap:wrap; }
+  .tabs { display:flex; gap:4px; padding:8px 18px 0; background:#fff; border-bottom:1px solid var(--line); }
+  .tab-btn { min-height:34px; padding:6px 16px; border:1px solid var(--line); border-bottom:0; border-radius:10px 10px 0 0; background:#f8f8fb; color:#475467; font-size:13px; }
+  .tab-btn.on { background:var(--brand); border-color:var(--brand); color:#fff; font-weight:600; }
+  .tab-pane[hidden] { display:none; }
+  .sel-layout { grid-template-columns:minmax(280px,340px) minmax(0,1fr); }
+  /* 收起的列表栏：只剩一条竖着的标题，点一下展开；折叠状态记在 localStorage */
+  .sel-fold { min-height:24px; padding:0 8px; font-size:12px; line-height:1; color:var(--muted); }
+  .sel-fold:hover { color:var(--brand); border-color:#ddd6fe; background:#faf5ff; }
+  .sel-rail { display:none; }
+  .sel-layout.list-collapsed { grid-template-columns:46px minmax(0,1fr); }
+  .sel-layout.list-collapsed .sel-list-panel .panel-head,
+  .sel-layout.list-collapsed .sel-list-panel #selList { display:none; }
+  .sel-layout.list-collapsed .sel-list-panel { align-self:stretch; }
+  .sel-layout.list-collapsed .sel-rail { display:flex; flex-direction:column; align-items:center; gap:10px;
+    width:100%; height:100%; min-height:320px; padding:10px 0; border:0; border-radius:0; background:#fbfaff; color:var(--muted); }
+  .sel-layout.list-collapsed .sel-rail:hover { background:#f3edff; color:var(--brand); }
+  .sel-rail span { writing-mode:vertical-rl; letter-spacing:3px; font-size:12px; }
+  .sel-rail b { font-size:13px; color:var(--brand); }
+  .sel-item { padding:9px 12px; border-bottom:1px solid #f1f2f6; cursor:pointer; }
+  .sel-item:hover { background:#f8f7ff; }
+  .sel-item.active { background:#f3edff; box-shadow:inset 3px 0 0 var(--brand); }
+  /* 选填批改的「今日已上传」段头：两行——份数/人数 + 最近时间，然后是学生名单。
+     与「出题与批改」左栏同一套绿色分段样式，改配色时两处一起改。 */
+  .sel-today-head { display:block; padding:7px 12px; }
+  .sel-today-line { display:flex; align-items:center; gap:6px; }
+  .sel-today-names { margin-top:2px; font-size:11.5px; font-weight:400; line-height:1.55; color:#3f6212; overflow-wrap:anywhere; }
+  .sel-item b { display:block; font-size:13px; font-weight:600; }
+  .sel-item span { font-size:11px; color:var(--muted); }
+  .sel-pill { display:inline-block; padding:1px 7px; border-radius:999px; font-size:11px; border:1px solid #d0d5dd; background:#f9fafb; white-space:nowrap; }
+  .sel-pill.completed { color:#067647; border-color:#abefc6; background:#ecfdf3; }
+  .sel-pill.failed { color:#b42318; border-color:#fecdca; background:#fffbfa; }
+  .sel-pill.grading, .sel-pill.validating, .sel-pill.queued { color:#7c3aed; border-color:#b2ddff; background:#eff8ff; }
+  #selDetail .sel-detail-head { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:10px; }
+  #selDetail .sel-detail-head h2 { margin:0; font-size:15px; }
+  #selDetail .sel-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:4px 0 12px; }
+  #selDetail button.small { min-height:26px; padding:2px 8px; font-size:12px; }
+  #selDetail button.small.danger { color:#b42318; border-color:#f3c4c0; background:#fff7f6; }
+  #selDetail .sel-stats { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }
+  #selDetail .sel-stat { min-width:74px; padding:8px 10px; border:1px solid var(--line); border-radius:10px; background:#fbfcff; }
+  #selDetail .sel-stat b { display:block; font-size:18px; }
+  #selDetail .sel-stat span { font-size:11px; color:var(--muted); }
+  #selDetail .sel-originals figure { margin:0; }
+  #selDetail figcaption { font-size:11px; color:var(--muted); margin-bottom:4px; }
+  /* 2026-11-26 老师要求：两道答题卡并排后，逐题判定放到它们右边，
+     填状态不用再往下滚；三列同一行，横向可拖、可滚，看不见滚动条也能拖。 */
+  #selDetail .sel-workspace { display:flex; align-items:stretch; gap:10px; margin:10px 0 4px;
+    height:420px; min-height:260px; overflow-x:auto; overflow-y:hidden; padding-bottom:6px; }
+  #selDetail .sel-workspace.can-pan { cursor:grab; }
+  #selDetail .sel-workspace.dragging { cursor:grabbing; }
+  #selDetail .sel-workspace.dragging * { user-select:none; }
+  #selDetail .sel-card { flex:1 1 320px; min-width:250px; display:flex; flex-direction:column; min-height:0; margin:0; }
+  #selDetail .sel-card-frame { flex:1 1 auto; min-height:0; overflow:auto; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  #selDetail .sel-card-frame img { display:block; width:100%; height:auto; border:0; }
+  #selDetail .sel-grade { flex:0 0 320px; min-width:280px; display:flex; flex-direction:column; min-height:0;
+    border:1px solid var(--line); border-radius:10px; background:#fff; overflow:hidden; }
+  #selDetail .sel-grade-head { display:flex; align-items:baseline; justify-content:space-between; gap:8px;
+    padding:7px 10px; background:#fbfaff; border-bottom:1px solid var(--line); }
+  #selDetail .sel-grade-head h3 { margin:0; font-size:12.5px; }
+  #selDetail .sel-items { flex:1 1 auto; min-height:0; overflow:auto; }
+  /* 一题一行：题号 + 学生答案 + 四个状态按钮（当前状态那颗是实心色），
+     18 行一屏能扫掉大半，填状态不用在表格里翻。 */
+  #selDetail .sel-grade-row { display:flex; align-items:flex-start; gap:6px; padding:5px 8px; border-bottom:1px solid #edf0f5; }
+  #selDetail .sel-grade-row:last-child { border-bottom:0; }
+  #selDetail .sel-grade-row[data-verdict="correct"] { box-shadow:inset 3px 0 0 #12b76a; }
+  #selDetail .sel-grade-row[data-verdict="wrong"] { box-shadow:inset 3px 0 0 #f04438; }
+  #selDetail .sel-grade-row[data-verdict="unreadable"] { box-shadow:inset 3px 0 0 #f79009; }
+  #selDetail .sel-grade-row[data-verdict="ignored"] { box-shadow:inset 3px 0 0 #98a2b3; }
+  #selDetail .sel-grade-row > b { flex:0 0 18px; padding-top:4px; font-size:12px; color:var(--brand); }
+  #selDetail .sel-ans { flex:1 1 auto; min-width:0; padding-top:3px; font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
+  #selDetail .sel-note-line { margin-top:3px; padding:2px 6px; font-size:11.5px; line-height:1.5; color:#b54708; background:#fffaeb; border-radius:6px; }
+  #selDetail .sel-actions-cell button.small { min-height:24px; padding:1px 6px; font-size:11.5px; }
+  #selDetail .sel-originals { margin:4px 0 16px; padding-top:12px; border-top:1px dashed var(--line); }
+  #selDetail .sel-originals-head { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:6px; margin-bottom:8px; }
+  #selDetail .sel-originals-head h3 { margin:0; font-size:13px; }
+  #selDetail .sel-originals-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:10px; }
+  #selDetail .sel-originals-grid img { width:100%; max-height:300px; object-fit:contain; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  #selDetail table { width:100%; border-collapse:collapse; }
+  #selDetail th, #selDetail td { padding:7px 9px; border-bottom:1px solid #edf0f5; text-align:left; font-size:12px; vertical-align:top; }
+  #selDetail th { background:#f8fafc; color:#475467; font-weight:700; white-space:nowrap; }
+  #selDetail .sel-verdict-correct { color:#067647; font-weight:700; }
+  #selDetail .sel-verdict-wrong { color:#b42318; font-weight:700; }
+  #selDetail .sel-verdict-unreadable { color:#b54708; font-weight:700; }
+  #selDetail .sel-verdict-ignored { color:#667085; font-weight:700; }
+  #selDetail .sel-actions-cell { flex:0 0 auto; display:flex; gap:3px; }
+  #selDetail .sel-actions-cell button.on[data-sel-verdict="correct"] { background:#12b76a; border-color:#12b76a; color:#fff; font-weight:600; }
+  #selDetail .sel-actions-cell button.on[data-sel-verdict="wrong"] { background:#f04438; border-color:#f04438; color:#fff; font-weight:600; }
+  #selDetail .sel-actions-cell button.on[data-sel-verdict="unreadable"] { background:#f79009; border-color:#f79009; color:#fff; font-weight:600; }
+  #selDetail .sel-actions-cell button.on[data-sel-verdict="ignored"] { background:#98a2b3; border-color:#98a2b3; color:#fff; font-weight:600; }
+  #selDetail .sel-note { margin-top:8px; font-size:12px; color:var(--muted); }
+  /* 新建选填作业弹窗 */
+  #selDialog { width:min(780px,96vw); }
+  #selDialog .dlg-head { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 18px; border-bottom:1px solid var(--line); }
+  #selDialog .dlg-head h2 { margin:0; font-size:15px; }
+  .sel-body { padding:14px 18px; }
+  .sel-body .field { margin-bottom:10px; }
+  .sel-body .field label { display:block; font-size:11px; color:var(--muted); margin-bottom:3px; }
+  .sel-body select { min-height:32px; }
+  .sel-tip { margin:4px 0 10px; padding:7px 10px; border:1px solid #ddd6fe; border-radius:8px; background:#faf5ff; color:#5b21b6; font-size:11.5px; line-height:1.6; }
+  .sel-search { width:100%; min-height:30px; padding:3px 8px; border:1px solid var(--line); border-radius:8px; }
+  .sel-concepts { max-height:42vh; overflow:auto; margin-top:8px; border:1px solid var(--line); border-radius:10px; }
+  .sel-concept { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:8px; align-items:center; padding:6px 10px; border-bottom:1px solid #f1f2f6; font-size:12px; cursor:pointer; }
+  .sel-concept:last-child { border-bottom:0; }
+  .sel-concept:hover { background:#f8f7ff; }
+  .sel-concept.on { background:#f3edff; }
+  .sel-concept .meta { font-size:10.5px; color:var(--muted); }
+  .sel-concept .count { font-size:11px; color:#5b21b6; white-space:nowrap; }
+  .sel-picked { margin:8px 0 0; font-size:12px; color:var(--muted); }
+  .sel-result-actions { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 12px; }
+  @media (max-width:1000px) {
+    .sel-layout { grid-template-columns:1fr; }
+    .sel-layout.list-collapsed { grid-template-columns:46px minmax(0,1fr); }
+    #selDetail .sel-workspace { height:auto; min-height:0; flex-direction:column; overflow-x:visible; overflow-y:visible; }
+    #selDetail .sel-card { flex:0 0 auto; }
+    #selDetail .sel-card-frame { flex:0 0 auto; overflow:visible; }
+    #selDetail .sel-card-frame img { width:100%; }
+    #selDetail .sel-grade { flex:0 0 auto; }
+    #selDetail .sel-items { max-height:60vh; }
+    #selDetail .sel-workspace.can-pan { cursor:default; }
+  }
+
+  /* 奖品兑换记录（2026-11-30）：导航里一个按钮 + 一个只读记录弹窗 */
+  header nav .nav-link { color:var(--brand); background:none; border:0; font-size:13px; margin-left:14px;
+                         padding:0; cursor:pointer; font-family:inherit; }
+  header nav .nav-link:hover { text-decoration:underline; }
+  .prize-mask { position:fixed; inset:0; z-index:90; background:rgba(14,18,28,.5);
+                display:grid; place-items:center; padding:20px; }
+  .prize-mask[hidden] { display:none !important; }
+  .prize-dialog { width:min(720px,100%); max-height:84vh; display:flex; flex-direction:column;
+                  background:#fff; border-radius:16px; box-shadow:0 18px 44px rgba(0,0,0,.3); overflow:hidden; }
+  .prize-dialog-head { display:flex; align-items:center; justify-content:space-between; gap:10px;
+                       padding:14px 16px; border-bottom:1px solid var(--line); }
+  .prize-dialog-head b { font-size:15.5px; }
+  .prize-dialog-head span { display:flex; gap:8px; }
+  .prize-dialog-head button { min-height:30px; padding:3px 12px; font-size:12.5px; border-radius:8px;
+                              border:1px solid var(--line); background:#fff; color:#475467; cursor:pointer; }
+  .prize-dialog-head #prizeRefresh { border-color:#ddd6fe; color:var(--brand); }
+  .prize-table { flex:1 1 auto; overflow:auto; padding:6px 16px 16px; }
+  .prize-table table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  .prize-table th, .prize-table td { text-align:left; padding:8px 6px; border-bottom:1px solid #eef0f6; }
+  .prize-table th { position:sticky; top:0; background:#fff; color:#667085; font-weight:700; font-size:12px; }
+  .prize-table td.prize-name { font-weight:700; }
+  .prize-table .pushed { font-size:11px; padding:1px 7px; border-radius:999px; }
+  .prize-table .pushed.ok { color:#067647; background:#e8f6ee; }
+  .prize-table .pushed.no { color:#b54708; background:#fffaeb; }
+  .prize-empty { padding:34px 10px; text-align:center; color:var(--muted); font-size:13px; line-height:1.8; }
+</style>
+</head>
+<body>
+<header>
+  <h1>模块七：作业批改 · 出题与批改</h1>
+  <nav><button type="button" class="nav-link" id="prizeRecordsBtn">奖品兑换记录</button><a href="/coin-admin">奖励总览</a><a href="/physics-dictation">物理睡前默写（整本 72 天）</a><a href="/offline-papers">线下诊断卷（16 套）</a><a href="/homework-admin">作业批改留档（归档）</a><a href="/">返回题库</a></nav>
+</header>
+
+<div class="tabs" role="tablist" aria-label="模块七工作区">
+  <button type="button" class="tab-btn on" id="tabBtnMixed" data-tab="mixed" role="tab" aria-selected="true">出题与批改</button>
+  <button type="button" class="tab-btn" id="tabBtnSelection" data-tab="selection" role="tab" aria-selected="false">选填批改</button>
+</div>
+
+<div class="tab-pane" id="tabMixed" role="tabpanel" aria-labelledby="tabBtnMixed">
+<div class="toolbar">
+  <button id="newBtn" class="primary" type="button">+ 新建作业</button>
+  <button id="refreshBtn" type="button">刷新</button>
+  <span id="listStatus" class="muted">左栏按学生分组：点学生名字展开他全部的作业</span>
+</div>
+
+<div class="layout">
+  <section class="panel">
+    <div class="panel-head">
+      <h2>学生作业 <span class="muted" id="listCount"></span></h2>
+      <button class="mini" id="expandAllBtn" type="button" title="展开或收起全部学生">展开全部</button>
+    </div>
+    <div class="list" id="list"><div class="empty">加载中…</div></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>批改对照</h2><span class="muted" id="detailStatus">从左侧选择一份作业</span></div>
+    <div class="detail" id="detail"><div class="empty">左边是学生拍照上传的作答，右边是这次作业的答案，两栏可以各自滚动。</div></div>
+  </section>
+</div>
+</div>
+
+<div class="tab-pane" id="tabSelection" role="tabpanel" aria-labelledby="tabBtnSelection" hidden>
+  <div class="toolbar">
+    <button id="selNewBtn" class="primary" type="button">+ 新建选填作业</button>
+    <button id="selRefreshBtn" type="button">刷新</button>
+    <select id="selDistrict"><option value="">全部区 / 全部作业</option></select>
+    <select id="selStatus">
+      <option value="">全部状态</option>
+      <option value="completed">已完成</option>
+      <option value="grading">批改中</option>
+      <option value="queued">排队</option>
+      <option value="failed">失败</option>
+      <option value="reopened">已重开</option>
+    </select>
+    <span id="selListStatus" class="muted"></span>
+    <span style="flex:1"></span>
+    <button id="selAnswerSheetBtn" type="button" class="ghost"
+            title="18 行通用答题卡（A4 一页），页眉已带「扫码上传作业」二维码，可重复打印">导出通用答题卡</button>
+    <span class="muted" style="font-size:11px">已带上传作业二维码 · 18 行</span>
+  </div>
+  <div class="layout sel-layout" id="selLayout">
+    <section class="panel sel-list-panel">
+      <div class="panel-head">
+        <h2>选填提交</h2>
+        <span class="muted" id="selCount"></span>
+        <button class="sel-fold" id="selListToggle" type="button" aria-expanded="true" title="收起列表（腾出空间看答题卡）">«</button>
+      </div>
+      <div class="list" id="selList"><div class="empty">加载中…</div></div>
+      <button class="sel-rail" id="selRailExpand" type="button" title="展开提交列表"><span>选填提交</span><b>»</b></button>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>批改详情</h2><span class="muted" id="selDetailStatus">从左侧选择一条提交</span></div>
+      <div class="detail" id="selDetail">
+        <div class="empty">左边是学生上传的 18 行答题卡，AI 对照教师答案卡逐题判分；两张答题卡右边就是逐题判定，直接点「对 / 错 / 待确认 / 忽略」改判。<br>「新建选填作业」按知识点出 18 题（9 选择 + 9 填空），学生用通用答题卡作答后拍照上传。</div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<dialog id="studentEntryQrDialog" style="width:min(430px,94vw)">
+  <div class="dlg-head">
+    <h2>学生入口二维码（全班共用）</h2>
+    <button id="studentEntryQrClose" type="button">关闭</button>
+  </div>
+  <div class="dlg-body" style="display:block;text-align:center;padding:16px 18px 18px">
+    <p>未配置公共学生入口；未提供固定二维码。</p>
+    <p class="muted" style="margin:12px 0 0;font-size:11px">想让学生直接打开某一份作业的上传页，用标题栏的「复制上传链接」。</p>
+  </div>
+</dialog>
+
+<dialog id="selDialog">
+  <div class="dlg-head">
+    <h2>新建选填作业</h2>
+    <button id="selDialogClose" type="button">关闭</button>
+  </div>
+  <div class="sel-body" id="selStepPick">
+    <div class="field"><label>学生</label><select id="selStudent"></select></div>
+    <p class="sel-tip">固定出 18 题：9 道选择 + 9 道填空（容易 / 较易各半）。生成后下载题目卷和通用答题卡，学生写完拍照上传，AI 自动批改，结果显示在「选填批改」列表里。</p>
+    <div class="field"><label>勾选知识点（数量只统计能上答题卡的选择 / 填空题）</label>
+      <input id="selConceptSearch" class="sel-search" placeholder="搜索知识点，例如 相似三角形 / 二次函数">
+    </div>
+    <div class="sel-concepts" id="selConceptList"><div class="empty">加载知识点…</div></div>
+    <div class="sel-picked" id="selPicked">已选 0 个知识点</div>
+    <div class="dlg-foot">
+      <span id="selCreateStatus" class="status"></span>
+      <span class="spacer"></span>
+      <button id="selCreateBtn" class="primary" type="button">生成选填作业</button>
+    </div>
+  </div>
+  <div class="sel-body" id="selStepResult" hidden>
+    <h3 id="selResultTitle" style="margin:0 0 6px;font-size:15px;"></h3>
+    <p id="selResultMeta" class="muted" style="margin:0 0 4px;"></p>
+    <div class="sel-result-actions">
+      <button type="button" data-sel-download="pdf">下载题目 PDF</button>
+      <button type="button" data-sel-download="docx">下载题目 Word</button>
+      <button type="button" data-sel-download="answer_sheet">下载通用答题卡</button>
+      <button type="button" id="selKeyBtn">查看教师答案卡</button>
+    </div>
+    <p class="sel-tip" id="selResultHint">把题目卷和答题卡打印给学生；学生在闯关页的「每日作业」拍照上传答题卡，AI 自动批改。</p>
+    <div class="dlg-foot">
+      <span class="spacer"></span>
+      <button id="selResultDone" class="primary" type="button">完成</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="createDialog">
+  <div class="dlg-head">
+    <h2>新建大题作业</h2>
+    <button id="closeDialog" type="button">关闭</button>
+  </div>
+  <div class="dlg-body" id="stepPick">
+    <div>
+      <div class="field"><label>学生</label><select id="studentSelect"></select></div>
+      <div class="field"><label>作业日期</label><input id="assignDate" type="date"></div>
+      <div class="field"><label>标题（留空自动生成）</label><input id="titleInput" placeholder="例如：学生甲 · 11月10日数学作业"></div>
+      <div class="field"><label>预估完成时间（分钟）</label><input id="estimateInput" type="number" min="1" max="600" step="5" placeholder="例如 30；留空则不显示"></div>
+      <div class="field">
+        <label>抽题过滤</label>
+        <div class="filter-box">
+          <label class="filter-line"><input id="skipHistory" type="checkbox" checked> 不出这个学生出过的题</label>
+          <label class="filter-line sub">范围：最近 <input id="historyDays" type="number" min="0" max="3650" value="0"> 天（0 = 全部历史）</label>
+          <label class="filter-line"><input id="gradeCeiling" type="checkbox" checked> 按学生年级设上限（七年级不出八年级的题）</label>
+          <p class="filter-hint" id="filterHint"></p>
+        </div>
+      </div>
+      <p class="muted" style="line-height:1.7">选题方式和「新建讲义」一致：在右边按大纲勾选知识点，已选知识点每行填「出几道题」；下一步先预览抽到的题目，删掉不满意的再生成带答题区的 PDF。预估时间印在作业首页右侧，学生端也能看到。</p>
+    </div>
+    <div>
+      <div class="concept-box">
+        <div class="concept-tabs" id="conceptTabs">
+          <button type="button" data-outline="k12" class="on">K12 大纲</button>
+          <button type="button" data-outline="legacy">学科网大纲</button>
+        </div>
+        <div class="concept-tools">
+          <input id="conceptSearch" placeholder="搜索知识点或章节，例如 相似三角形 / 二次函数">
+          <button type="button" id="conceptSearchBtn" class="ghost">搜索</button>
+        </div>
+        <div class="cascade" id="conceptCascade"><div class="empty">加载大纲…</div></div>
+        <div class="search-hits" id="conceptSearchHits" hidden></div>
+        <div class="concept-chips" id="conceptChips"></div>
+        <details class="opt-details">
+          <summary>抽题偏好（默认优先解答题、中等及以下）</summary>
+          <div class="opt-grid">
+            <span>默认难度</span><select id="globalLevel"></select>
+            <span>默认每点题数</span><input id="defaultCount" type="number" min="1" max="30" value="2">
+          </div>
+        </details>
+      </div>
+      <div class="dlg-foot" style="padding:10px 0 0; border:0; background:transparent">
+        <span class="muted" id="pickedSummary">已选 0 个知识点 / 共 0 题</span>
+        <span class="spacer"></span>
+        <span id="createStatus" class="status"></span>
+        <button id="createBtn" class="primary" type="button">下一步：预览题目</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="stepPreview">
+    <div class="pv-bar">
+      <span class="muted" id="pvSummary"></span>
+      <span class="spacer"></span>
+      <button type="button" id="pvReset">恢复全部</button>
+      <button type="button" id="pvBack">返回改条件</button>
+    </div>
+    <div class="pv-note" id="pvShortage" hidden>
+      <span class="lab">提示</span>
+      <span id="pvShortageText"></span>
+      <button type="button" class="pv-note-close" id="pvShortageClose" title="不再显示这条提示">知道了</button>
+    </div>
+    <div class="pv-list" id="pvList"></div>
+    <div class="pv-foot">
+      <span id="pvWarn" class="status"></span>
+      <span class="spacer"></span>
+      <span id="pvStatus" class="status"></span>
+      <button id="pvCreate" class="primary" type="button">生成作业</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- 换题 / 加题：复用备课台同源的题库筛选与 QuestionRender -->
+<dialog id="pickDialog">
+  <div class="dlg-head">
+    <h2 id="pickTitle">换题</h2>
+    <button id="pickClose" type="button">关闭</button>
+  </div>
+  <div class="pick-grid">
+    <div class="pick-filters">
+      <div>
+        <label>知识点范围（逐级选，和新建作业同一套大纲）</label>
+        <div class="pick-cascade" id="pickCascade"></div>
+        <div class="pick-path" id="pickPath">未选知识点 = 全部题库</div>
+      </div>
+      <div><label>关键词（题干/来源/答案）</label><input id="pickQ" placeholder="例如 一模 / 二次函数"></div>
+      <div><label>题型（作业可用）</label><select id="pickType"><option value="single_choice,multi_choice,fill_in_blank,detailed_answer">选择 + 填空 + 解答（作业可用）</option><option value="single_choice,multi_choice">选择题</option><option value="fill_in_blank">填空题</option><option value="detailed_answer">解答题</option><option value="single_choice,multi_choice,fill_in_blank">选择 + 填空（选填）</option></select></div>
+      <div><label>难度</label><select id="pickDifficulty"><option value="">不限难度</option><option value="level_1">容易</option><option value="level_2">较易</option><option value="level_3">中等</option><option value="level_4">较难</option><option value="level_5">难</option></select></div>
+      <div><label>每页题数</label><select id="pickPageSize"><option>20</option><option>50</option></select></div>
+      <button id="pickSearch" class="ghost" type="button">搜题</button>
+      <button id="pickMore" type="button" hidden>加载更多</button>
+      <span id="pickSummary" class="muted"></span>
+    </div>
+    <div class="pick-results" id="pickResults"><div class="pick-empty">设置筛选条件后点「搜题」。</div></div>
+  </div>
+  <div class="dlg-foot">
+    <span id="pickHint" class="muted">点一道题即可替换</span>
+    <span class="spacer"></span>
+    <span id="pickStatus" class="status"></span>
+  </div>
+</dialog>
+
+<div class="prize-mask" id="prizeRecords" hidden>
+  <div class="prize-dialog" role="dialog" aria-modal="true" aria-label="奖品兑换记录">
+    <div class="prize-dialog-head">
+      <b>奖品兑换记录</b>
+      <span><button type="button" id="prizeRefresh">刷新</button><button type="button" id="prizeClose">关闭</button></span>
+    </div>
+    <div class="prize-table" id="prizeTable"></div>
+  </div>
+</div>
+
+
+<script src="/static/lib/dompurify/purify.min.js"></script>
+<script src="/static/lib/katex/katex.min.js"></script>
+<script src="/static/js/katex-math-guard.js"></script>
+
+<script src="/static/js/question-render.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const token = window.__localToken || '';
+const state = {
+  list: [], detail: null, concepts: [], picked: [], filter: '', outline: 'k12',
+  // 逐级大纲树：nodes 是 id → 节点，systems 是根节点（体系 / 年级），chain 是从根到当前节点的 id 链
+  tree: { outline: '', nodes: new Map(), roots: [], chain: [] },
+  treeCache: {},
+  outlineChains: {},
+  // shortageDismissed：老师点过「知道了」就不再显示缺题提示（缺题只是提示，不是错误）
+  preview: null, removed: new Set(), editMode: false, shortageDismissed: false,
+  // 抽题过滤的事件只绑一次（弹窗反复打开不能叠加监听）
+  filterWired: false,
+  // 左栏照片缩放倍数（1 = 适应栏宽）。换作业时保留老师上次选的倍数，不用每题重设。
+  photoZoom: 1,
+  pick: { mode: 'replace', number: 0, items: [], page: 1, totalPages: 1, seq: 0, relaxed: [],
+          outline: 'k12', chain: [], seedId: '', touchedConcept: false, touchedDifficulty: false,
+          autoTightening: false },
+  swap: { number: 0, qid: 0 }
+};
+
+function esc(value) {
+  return String(value == null ? '' : value).replace(/[&<>"']/g, (ch) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+}
+
+/* ---------------- 奖品兑换记录（2026-11-30） ----------------
+   学生点「兑换」只表示把进度发给老师，实物线下发；这里给老师一份可查的清单。 */
+async function loadPrizeRecords() {
+  const table = $('prizeTable');
+  if (!table) return;
+  table.innerHTML = '<div class="prize-empty">正在读取…</div>';
+  try {
+    const data = await api('/api/written/prize-redemptions');
+    const items = (data && data.items) || [];
+    if (!items.length) {
+      table.innerHTML = '<div class="prize-empty">还没有学生兑换奖品。</div>';
+      return;
+    }
+    table.innerHTML = '<table><thead><tr><th>时间</th><th>学生</th><th>奖品</th><th>款式</th><th>通知</th></tr></thead><tbody>'
+      + items.map((item) => `<tr>
+          <td>${esc(item.created_at)}</td>
+          <td>${esc(item.student_name)}</td>
+          <td class="prize-name">${esc(item.prize_name)}</td>
+          <td>${esc(item.part_name)}</td>
+          <td>${item.pushed
+            ? '<span class="pushed ok">已推送</span>'
+            : '<span class="pushed no">未推送</span>'}</td>
+        </tr>`).join('')
+      + '</tbody></table>';
+  } catch (error) {
+    table.innerHTML = '<div class="prize-empty">读取失败：' + esc(error.message) + '</div>';
+  }
+}
+
+function openPrizeRecords() {
+  $('prizeRecords').hidden = false;
+  loadPrizeRecords();
+}
+
+$('prizeRecordsBtn').addEventListener('click', openPrizeRecords);
+$('prizeClose').addEventListener('click', () => { $('prizeRecords').hidden = true; });
+$('prizeRefresh').addEventListener('click', loadPrizeRecords);
+$('prizeRecords').addEventListener('click', (event) => {
+  if (event.target === $('prizeRecords')) $('prizeRecords').hidden = true;
+});
+
+async function api(path, options) {
+  const headers = Object.assign({'X-Local-Token': token}, (options && options.headers) || {});
+  const response = await fetch(path, Object.assign({}, options, {headers}));
+  if (!response.ok) {
+    let detail = 'HTTP ' + response.status;
+    try { detail = (await response.json()).detail || detail; } catch (e) {}
+    throw new Error(detail);
+  }
+  return response.json();
+}
+
+/* ---------- 公式渲染（题目卡片统一走 QuestionRender） ---------- */
+function renderQuestion(host, question) {
+  if (!host) return;
+  if (window.QuestionRender && typeof window.QuestionRender.renderInto === 'function') {
+    window.QuestionRender.renderInto(host, {
+      id: question.question_id || question.id,
+      content: question.content || '',
+      image_paths: question.images || question.image_paths || question.question_image_paths || [],
+      figure_align: question.figure_align || 'right',
+      figure_size: question.figure_size || 'auto'
+    }, {compact: true, figureAlign: 'center'});
+    return;
+  }
+  // 兜底：组件未加载时退回本页原有的纯文本渲染，不让页面白屏
+  host.textContent = String(question.content || '');
+}
+
+function protectMathBeforeMarkdown(raw) {
+  // 先把 $...$ / $$...$$ / \(...\) / \[...\] 整段抽出来，避免 marked 把
+  // LaTeX 里的 `\\`（矩阵换行）和 `\{` 当成 Markdown 转义吃掉；解析完再原样放回。
+  const saved = [];
+  const pattern = /\$\$[\s\S]*?\$\$|\$[^$\n]*?\$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)/g;
+  const text = String(raw || '').replace(pattern, (match) => {
+    const token = `@@WRITTEN_MATH_${saved.length}@@`;
+    saved.push(match);
+    return token;
+  });
+  return {text, saved};
+}
+
+function restoreMathAfterMarkdown(html, saved) {
+  const escapeMath = (value) => String(value)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  saved.forEach((math, index) => {
+    html = html.split(`@@WRITTEN_MATH_${index}@@`).join(escapeMath(math));
+  });
+  return html;
+}
+
+function renderRich(node, text) {
+  if (!node) return;
+  const raw = String(text || '').trim();
+  node.innerHTML = '';
+  if (!raw) return;
+  // 答案 / 解析走与题库卡片同一套渲染管线（question-render.js）：
+  // Word/OMML 导入把斜体字母写成 `\textit{EC}`、`\textbf{AB}`，它们本来就在
+  // `$…$` 之外；只交给 marked + KaTeX 时这些命令会原样印到老师眼前
+  // （2026-11-17 老师截图：详解里满屏 `\textit{AE}`）。
+  // parseMarkdownWithMath 会先把数学段切出来、把公式外的文本命令按语义渲染，
+  // 再交 KaTeX，最后做 DOMPurify 白名单清洗。
+  if (window.QuestionRender && typeof window.QuestionRender.parseMarkdownWithMath === 'function') {
+    let canonicalHtml = '';
+    try {
+      canonicalHtml = window.QuestionRender.parseMarkdownWithMath(raw);
+    } catch (error) {
+      canonicalHtml = '';
+    }
+    if (canonicalHtml) {
+      node.innerHTML = canonicalHtml;
+      if (typeof window.renderWorkbenchMath === 'function') {
+        try {
+          window.renderWorkbenchMath(node, {
+            delimiters: [
+              {left: '$$', right: '$$', display: true},
+              {left: '$', right: '$', display: false},
+              {left: '\\(', right: '\\)', display: false},
+              {left: '\\[', right: '\\]', display: true}
+            ],
+            throwOnError: false
+          });
+        } catch (error) { /* 公式坏了也不能挡住答案 */ }
+      }
+      return;
+    }
+  }
+  const protectedMath = protectMathBeforeMarkdown(raw);
+  let html = protectedMath.text;
+  try {
+    html = window.marked.parse(html, {breaks: true, gfm: true});
+  } catch (e) {
+    html = esc(html);
+  }
+  html = restoreMathAfterMarkdown(html, protectedMath.saved);
+  if (window.DOMPurify) html = window.DOMPurify.sanitize(html, {ADD_ATTR: ['style', 'target']}); else html = esc(html);
+  node.innerHTML = html;
+  if (window.renderWorkbenchMath) {
+    try {
+      window.renderWorkbenchMath(node, {
+        delimiters: [
+          {left: '$$', right: '$$', display: true},
+          {left: '$', right: '$', display: false},
+          {left: '\\(', right: '\\)', display: false},
+          {left: '\\[', right: '\\]', display: true}
+        ],
+        throwOnError: false
+      });
+    } catch (e) {}
+  }
+}
+
+// 答案解析里的配图被限高显示；点一下在新标签看原图，方便核对细节
+document.addEventListener('click', function (event) {
+  const target = event.target;
+  const image = target && target.closest ? target.closest('.ans-block img') : null;
+  if (!image || !image.src) return;
+  window.open(image.src, '_blank', 'noopener');
+});
+
+/* ---------- 左栏照片缩放（电脑端左栏窄，整页照片被压小） ---------- */
+// 100% = 适应栏宽（平板/手机是单栏满宽，本来就是这个尺寸，保持原样）；
+// 放大只作用在左栏照片上：照片按比例变宽、去掉高度上限，左栏自己横向滚动，
+// 右栏答案与批改不受影响。
+const PHOTO_ZOOM_LEVELS = [1, 1.25, 1.5, 2, 2.5, 3, 4];
+
+function nearestPhotoZoom(value) {
+  const target = Number(value) || 1;
+  return PHOTO_ZOOM_LEVELS.reduce((best, level) => (
+    Math.abs(level - target) < Math.abs(best - target) ? level : best
+  ), PHOTO_ZOOM_LEVELS[0]);
+}
+
+function applyPhotoZoom(pane, level) {
+  if (!pane) return;
+  const images = Array.prototype.slice.call(pane.querySelectorAll('.page-frame > img'));
+  if (!images.length) return;
+  const keepTop = pane.scrollTop;
+  const keepLeft = pane.scrollLeft;
+  // 先退回 fit 规则量基准宽度：fit 宽度会被栏宽 / 视口高度限制，不能拿原图尺寸算
+  pane.classList.remove('zoomed');
+  images.forEach((image) => { image.style.width = ''; });
+  void pane.offsetWidth; // 强制一次布局，量出来才是真正的显示宽度
+  const fitWidths = images.map((image) => image.getBoundingClientRect().width);
+  if (level > 1) {
+    pane.classList.add('zoomed');
+    images.forEach((image, index) => {
+      const base = fitWidths[index] || 0;
+      if (base > 0) image.style.width = Math.round(base * level) + 'px';
+    });
+  }
+  pane.dataset.zoom = String(level);
+  pane.scrollTop = keepTop;
+  pane.scrollLeft = keepLeft;
+}
+
+function setupPhotoZoom() {
+  const pane = $('paneWork');
+  const tools = pane && pane.querySelector('.zoom-tools');
+  if (!pane || !tools) return;
+  const images = Array.prototype.slice.call(pane.querySelectorAll('.page-frame > img'));
+  if (!images.length) { tools.hidden = true; return; }
+  tools.hidden = false;
+  const valueNode = tools.querySelector('[data-zoom-value]');
+  const inBtn = tools.querySelector('[data-zoom="in"]');
+  const outBtn = tools.querySelector('[data-zoom="out"]');
+  const maxIndex = PHOTO_ZOOM_LEVELS.length - 1;
+
+  const setZoom = (level) => {
+    state.photoZoom = nearestPhotoZoom(level);
+    applyPhotoZoom(pane, state.photoZoom);
+    if (valueNode) {
+      valueNode.textContent = Math.round(state.photoZoom * 100) + '%';
+      valueNode.classList.toggle('on', state.photoZoom > 1);
+    }
+    if (inBtn) inBtn.disabled = state.photoZoom >= PHOTO_ZOOM_LEVELS[maxIndex];
+    if (outBtn) outBtn.disabled = state.photoZoom <= PHOTO_ZOOM_LEVELS[0];
+  };
+
+  // 照片是 loading="lazy"：放大后滚到还没加载的那张时，等它真正加载完再量一次，
+  // 否则刚进放大态时它量到 0，宽度算不出来。
+  images.forEach((image) => {
+    if (image.dataset.zoomWired) return;
+    image.dataset.zoomWired = '1';
+    image.addEventListener('load', () => {
+      if (state.photoZoom > 1) applyPhotoZoom(pane, state.photoZoom);
+    });
+  });
+
+  tools.querySelectorAll('[data-zoom]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const action = button.dataset.zoom;
+      if (action === 'adapt') { setZoom(1); return; }
+      const index = PHOTO_ZOOM_LEVELS.indexOf(nearestPhotoZoom(state.photoZoom));
+      const step = action === 'in' ? 1 : -1;
+      setZoom(PHOTO_ZOOM_LEVELS[Math.max(0, Math.min(maxIndex, index + step))]);
+    });
+  });
+
+  // Ctrl / ⌘ + 滚轮：鼠标停在照片栏上直接缩放；普通滚轮不抢，照旧上下滚
+  pane.addEventListener('wheel', (event) => {
+    if (!event.ctrlKey && !event.metaKey) return;
+    event.preventDefault();
+    const index = PHOTO_ZOOM_LEVELS.indexOf(nearestPhotoZoom(state.photoZoom));
+    const step = event.deltaY < 0 ? 1 : -1;
+    setZoom(PHOTO_ZOOM_LEVELS[Math.max(0, Math.min(maxIndex, index + step))]);
+  }, {passive: false});
+
+  setZoom(state.photoZoom);
+}
+
+// 窗口尺寸变化后缩放基准宽度要重算（100% 由 CSS 自适应，不需要处理）
+let photoZoomResizeTimer = 0;
+window.addEventListener('resize', () => {
+  if (state.photoZoom <= 1) return;
+  window.clearTimeout(photoZoomResizeTimer);
+  photoZoomResizeTimer = window.setTimeout(() => applyPhotoZoom($('paneWork'), state.photoZoom), 160);
+});
+
+/* ---------- 照片转正（老师 2026-11-27：有的图拍上来不是正的） ----------
+   每张照片标题旁两个按钮，向左 / 向右转 90°。后端从学生原始照片重新透视校正，
+   所以连续旋转不会越转越糊；旋转结果写进提交记录，刷新/换设备仍是正的。
+   事件挂在 document 上（委托），renderDetail 重绘后不需要重新绑定。 */
+document.addEventListener('click', async (event) => {
+  const target = event.target;
+  const button = target && target.closest ? target.closest('[data-rotate-photo]') : null;
+  if (!button) return;
+  const detail = state.detail;
+  const photoIndex = Number(button.dataset.rotatePhoto || 0);
+  const direction = String(button.dataset.rotate || '');
+  if (!detail || !photoIndex || !direction) return;
+  const pane = $('paneWork');
+  const keepTop = pane ? pane.scrollTop : 0;
+  const keepLeft = pane ? pane.scrollLeft : 0;
+  const group = button.closest('.photo-tools');
+  if (group) group.querySelectorAll('button').forEach((node) => { node.disabled = true; });
+  $('detailStatus').textContent = '正在旋转照片…';
+  try {
+    await api(`/api/written/homeworks/${detail.id}/photos/${photoIndex}/rotate`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({direction})
+    });
+    const fresh = await api('/api/written/homeworks/' + detail.id);
+    state.detail = fresh;
+    renderDetail(fresh);
+    const updatedPane = $('paneWork');
+    if (updatedPane) {
+      updatedPane.scrollTop = keepTop;
+      updatedPane.scrollLeft = keepLeft;
+    }
+    $('detailStatus').textContent = '照片已转正并保存；题号对应与批改记录不变';
+  } catch (error) {
+    if (group) group.querySelectorAll('button').forEach((node) => { node.disabled = false; });
+    $('detailStatus').textContent = '旋转失败：' + error.message;
+  }
+});
+
+/* ---------- 列表：按学生分组 ---------- */
+/* 老师要求（2026-11-28）：左栏先按学生归类，只有「已经有作业的学生」出现在这里；
+   点学生名字展开，展开后就是他全部作业，点哪份就在右边批改。
+   默认全部收起（一眼看清有哪些学生、各几份、还差几份要批），展开状态记在
+   localStorage，刷新 / 重新打开还是刚才点开的那个学生。 */
+const OPEN_STUDENTS_KEY = 'written-homework-open-students';
+state.openStudents = loadOpenStudents();
+
+function loadOpenStudents() {
+  const keys = new Set();
+  try {
+    const raw = JSON.parse(localStorage.getItem(OPEN_STUDENTS_KEY) || '[]');
+    if (Array.isArray(raw)) raw.forEach((key) => keys.add(String(key)));
+  } catch (error) { /* localStorage 不可用时不影响列表 */ }
+  return keys;
+}
+
+function saveOpenStudents() {
+  try {
+    localStorage.setItem(OPEN_STUDENTS_KEY, JSON.stringify([...state.openStudents]));
+  } catch (error) { /* 同上 */ }
+}
+
+function groupKeyOf(item) {
+  const sid = Number((item && item.student_id) || 0);
+  if (sid > 0) return 'sid:' + sid;
+  return 'name:' + String((item && item.student_name) || '');
+}
+
+function shortTitle(item) {
+  const raw = String((item && item.title) || '');
+  const prefix = String((item && item.student_name) || '') + ' · ';
+  return raw.startsWith(prefix) ? raw.slice(prefix.length) : raw;
+}
+
+/* 今天（老师本机日期）这条上传记录是几点：``HH:MM`` → 分钟数；不是今天的返回 -1。
+   后端只按「北京自然日」判断并给出 ``today_upload_count`` / ``today_uploaded_at``。 */
+function uploadMinutes(item) {
+  if (!item || !Number(item.today_upload_count || 0)) return -1;
+  const match = String(item.today_uploaded_at || '').match(/^(\d{1,2}):(\d{2})$/);
+  if (!match) return -1;
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
+function buildStudentGroups() {
+  const groups = new Map();
+  state.list.forEach((item) => {
+    const key = groupKeyOf(item);
+    let group = groups.get(key);
+    if (!group) {
+      group = {
+        key,
+        name: String(item.student_name || '未绑定学生'),
+        items: [],
+        latest: 0,
+        pending: 0,
+        unsubmitted: 0,
+        todayCount: 0,
+        todayLatest: -1,
+        todayAt: ''
+      };
+      groups.set(key, group);
+    }
+    group.items.push(item);
+    group.latest = Math.max(group.latest, Number(item.id || 0));
+    const total = Number(item.question_count || 0);
+    const graded = Number(item.graded_count || 0);
+    if (!Number(item.submitted || 0)) group.unsubmitted += 1;
+    else if (total > 0 && graded < total) group.pending += 1;
+    const minutes = uploadMinutes(item);
+    if (minutes >= 0) {
+      group.todayCount += 1;
+      if (minutes > group.todayLatest) {
+        group.todayLatest = minutes;
+        group.todayAt = String(item.today_uploaded_at || '');
+      }
+    }
+  });
+  const result = [...groups.values()];
+  // 今天传过作业的学生置顶（最近上传的在前），其余学生按最近有作业排；
+  // 学生内部同样把「今天传的」那份作业排到最前面，点开就能直接批今天的。
+  result.sort((a, b) => {
+    if (a.todayLatest !== b.todayLatest) return b.todayLatest - a.todayLatest;
+    return b.latest - a.latest;
+  });
+  result.forEach((group) => group.items.sort((a, b) => {
+    const minutesA = uploadMinutes(a);
+    const minutesB = uploadMinutes(b);
+    if (minutesA !== minutesB) return minutesB - minutesA;
+    return Number(b.id || 0) - Number(a.id || 0);
+  }));
+  return result;
+}
+
+function groupSummary(group) {
+  const parts = [group.items.length + ' 份'];
+  if (group.pending) parts.push('待批 ' + group.pending);
+  if (group.unsubmitted) parts.push('待传 ' + group.unsubmitted);
+  if (!group.pending && !group.unsubmitted) parts.push('已批完');
+  return parts.join(' · ');
+}
+
+function listStatusTag(item) {
+  const total = Number(item.question_count || 0);
+  const graded = Number(item.graded_count || 0);
+  if (!Number(item.submitted || 0)) return '<span class="tag wait">待上传</span>';
+  if (total > 0 && graded >= total) return '<span class="tag done">已批完</span>';
+  return `<span class="tag grading">已批 ${graded}/${total}</span>`;
+}
+
+function homeworkItemHtml(item) {
+  const splitDays = Number(item.split_days || 0);
+  const uploadedDays = Number(item.uploaded_days || 0);
+  const todayAt = String(item.today_uploaded_at || '');
+  const todayTag = Number(item.today_upload_count || 0) > 0
+    ? `<span class="tag today" title="今天 ${esc(todayAt)} 学生上传了这份作业的照片">今日 ${esc(todayAt)} 上传</span>`
+    : '';
+  const meta = [
+    `${item.question_count} 题`,
+    `${item.page_count} 页`,
+    item.estimated_minutes ? `预计 ${Number(item.estimated_minutes)} 分钟` : '',
+    splitDays > 1 ? `已传 ${uploadedDays}/${splitDays} 天` : '',
+    String(item.assign_date || '')
+  ].filter(Boolean).join(' · ');
+  return `
+    <div class="list-item" data-id="${item.id}">
+      <b>${esc(shortTitle(item))}</b>
+      <span>${esc(meta)}</span>
+      ${item.origin === 'paper' ? `<button type="button" class="tag paper tag-link" data-edit-paper="${item.id}" title="由模块二「导出为学生今日作业」生成；点一下把这 ${Number(item.question_count) || 0} 道题按原顺序载入模块二，可拖动重新排序、换题后再导出">组卷导出 ↗</button>` : ''}
+      ${item.origin === 'wrong_redo' ? '<span class="tag paper" title="由某份作业判为半对 / 不会 / 错的题生成的重做作业，学生重做后拍照上传">错题重现</span>' : ''}
+      ${item.paper_mode === 'answer_card' ? '<span class="tag paper" title="线下答题卡卷：试卷 + 答题卡分开打印">线下答题卡</span>' : ''}
+      ${splitDays > 1 ? `<span class="tag split" title="分天完成：卷子按天画分割线，学生每天写完传当天照片">分 ${splitDays} 天</span>` : ''}
+      ${todayTag}
+      ${listStatusTag(item)}
+    </div>`;
+}
+
+function studentGroupHtml(group) {
+  const open = state.openStudents.has(group.key);
+  const todayBadge = group.todayCount
+    ? `<span class="stu-today" title="今天上传过作业${group.todayAt ? '（最近 ' + esc(group.todayAt) + '）' : ''}">今日已传</span>`
+    : '';
+  return `
+      <div class="student-group${open ? ' open' : ''}" data-group="${esc(group.key)}">
+        <button type="button" class="student-head" data-group-toggle="${esc(group.key)}" aria-expanded="${open ? 'true' : 'false'}">
+          <span class="stu-caret" aria-hidden="true">${open ? '▾' : '▸'}</span>
+          <span class="stu-name" title="${esc(group.name)}">${esc(group.name)}</span>
+          ${todayBadge}
+          <span class="stu-meta">${esc(groupSummary(group))}</span>
+        </button>
+        <div class="student-homeworks">${group.items.map(homeworkItemHtml).join('')}</div>
+      </div>`;
+}
+
+async function loadList() {
+  $('list').innerHTML = '<div class="empty">加载中…</div>';
+  try {
+    const data = await api('/api/written/homeworks');
+    state.list = data.items || [];
+    renderList();
+  } catch (error) {
+    $('list').innerHTML = '<div class="empty">' + esc(error.message) + '</div>';
+  }
+}
+
+function renderList() {
+  const list = $('list');
+  const scrollTop = list.scrollTop;
+  const groups = buildStudentGroups();
+  const total = state.list.length;
+  const todayGroups = groups.filter((group) => group.todayCount > 0);
+  const otherGroups = groups.filter((group) => !group.todayCount);
+  const latestToday = todayGroups.reduce((latest, group) => {
+    return group.todayAt && group.todayAt > latest ? group.todayAt : latest;
+  }, '');
+  $('listCount').textContent = total ? `${groups.length} 位学生 · ${total} 份` : '';
+  const expandBtn = $('expandAllBtn');
+  if (expandBtn) {
+    const allOpen = groups.length > 0 && groups.every((group) => state.openStudents.has(group.key));
+    expandBtn.textContent = allOpen ? '收起全部' : '展开全部';
+    expandBtn.disabled = !groups.length;
+    expandBtn.dataset.allOpen = allOpen ? '1' : '';
+  }
+  if (!total) {
+    list.innerHTML = '<div class="empty">还没有作业，点「新建作业」开始。</div>';
+    return;
+  }
+  // 今日已上传单独一段置顶（老师 2026-11-30 要求）：一进来就看到今天是谁交了作业，
+  // 其余学生放下面「其他学生」段，两段各自按时间排，不混在一起。
+  const todayHtml = `
+      <div class="list-section today" title="今天学生上传过照片的作业；点学生名字展开他全部作业，今天传的那份排在最前面">
+        今日已上传 <b>${todayGroups.length}</b> 人${latestToday ? `<span class="list-section-meta">最近 ${esc(latestToday)}</span>` : ''}
+      </div>`;
+  const todayBody = todayGroups.length
+    ? todayGroups.map(studentGroupHtml).join('')
+    : '<div class="list-empty-today">今天还没有人上传作业。</div>';
+  const otherHtml = otherGroups.length
+    ? (`<div class="list-section other">其他学生 <b>${otherGroups.length}</b> 位</div>` + otherGroups.map(studentGroupHtml).join(''))
+    : '';
+  list.innerHTML = todayHtml + todayBody + otherHtml;
+  list.querySelectorAll('[data-group-toggle]').forEach((node) => {
+    node.addEventListener('click', () => {
+      const key = node.dataset.groupToggle;
+      if (state.openStudents.has(key)) state.openStudents.delete(key);
+      else state.openStudents.add(key);
+      saveOpenStudents();
+      renderList();
+    });
+  });
+  list.querySelectorAll('.list-item').forEach((node) => {
+    node.addEventListener('click', () => openDetail(Number(node.dataset.id)));
+  });
+  // 「组卷导出」是按钮，不是标签：点它去模块二重新编辑这份作业，别顺带打开右侧批改详情。
+  list.querySelectorAll('[data-edit-paper]').forEach((node) => {
+    node.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      editHomeworkInPaper(Number(node.dataset.editPaper));
+    });
+  });
+  list.scrollTop = scrollTop;
+  if (state.detail) {
+    const active = list.querySelector(`.list-item[data-id="${state.detail.id}"]`);
+    if (active) active.classList.add('active');
+  }
+}
+
+function syncListGrading(homeworkId, grading) {
+  const item = state.list.find((row) => Number(row.id) === Number(homeworkId));
+  if (!item) return;
+  const total = Number(item.question_count || 0);
+  let graded = 0;
+  Object.entries(grading || {}).forEach(([number, value]) => {
+    const n = Number(number);
+    if (n >= 1 && n <= total && value && VERDICT_SET[value.verdict]) graded += 1;
+  });
+  item.graded_count = graded;
+  renderList();
+}
+
+$('expandAllBtn').addEventListener('click', () => {
+  const groups = buildStudentGroups();
+  const allOpen = groups.length > 0 && groups.every((group) => state.openStudents.has(group.key));
+  groups.forEach((group) => {
+    if (allOpen) state.openStudents.delete(group.key);
+    else state.openStudents.add(group.key);
+  });
+  saveOpenStudents();
+  renderList();
+});
+
+/* ---------- 组卷导出 → 模块二：把这份作业的题重新载入组卷工作台 ---------- */
+let paperHandoffBusy = false;
+
+async function editHomeworkInPaper(homeworkId) {
+  const id = Number(homeworkId) || 0;
+  if (!id || paperHandoffBusy) return;
+  paperHandoffBusy = true;
+  try {
+    const data = await api('/api/written/homeworks/' + id);
+    // 分数口径与模块二「加入试卷」一致：解答题 12 分、其余 5 分；
+    // 作业本身不存分值，所以按题目类型在这里还原成同样的默认分。
+    const items = (Array.isArray(data.questions) ? data.questions : [])
+      .map((question) => ({
+        id: Number(question && question.question_id) || 0,
+        score: String((question && question.type) || '') === 'detailed_answer' ? 12 : 5
+      }))
+      .filter((item) => item.id > 0);
+    if (!items.length) {
+      window.alert('这份作业的题目在题库里已经找不到了，无法载入模块二。');
+      return;
+    }
+    // 模块二的卷面存在 localStorage：直接替换会把老师没保存的组卷顶掉，先问一句。
+    let currentCount = 0;
+    try {
+      const raw = localStorage.getItem('mathbank_paper_cart');
+      const parsed = raw ? JSON.parse(raw) : [];
+      currentCount = Array.isArray(parsed) ? parsed.length : 0;
+    } catch (error) {
+      currentCount = 0;
+    }
+    if (currentCount > 0 && !window.confirm(
+      `模块二里现在还有 ${currentCount} 道题，打开这份作业会替换掉当前卷面（不影响题库里的题）。继续吗？`
+    )) return;
+    const payload = {
+      homework_id: id,
+      title: shortTitle(data),
+      subtitle: [data.student_name, data.assign_date].filter(Boolean).join(' · '),
+      items
+    };
+    window.sessionStorage.setItem('mathbank_paper_from_homework', JSON.stringify(payload));
+    window.location.href = '/';
+  } catch (error) {
+    window.alert('打不开模块二：' + error.message);
+  } finally {
+    paperHandoffBusy = false;
+  }
+}
+
+/* ---------- 详情 ---------- */
+async function openDetail(id) {
+  $('detailStatus').textContent = '加载中…';
+  try {
+    const data = await api('/api/written/homeworks/' + id);
+    state.detail = data;
+    const key = groupKeyOf(data);
+    if (!state.openStudents.has(key)) {
+      state.openStudents.add(key);
+      saveOpenStudents();
+    }
+    renderDetail(data);
+    renderList();
+    const active = $('list').querySelector(`.list-item[data-id="${data.id}"]`);
+    if (active && typeof active.scrollIntoView === 'function') active.scrollIntoView({block: 'nearest'});
+  } catch (error) {
+    $('detailStatus').textContent = error.message;
+  }
+}
+
+function editable(data) {
+  return !data.submission && (data.questions || []).length > 0;
+}
+
+const GRADE_LABELS = {
+  correct: '对',
+  half: '半对',
+  calc_half: '计算错误-半对',
+  stuck: '不会',
+  not_written: '没写/没拍到',
+  wrong: '错',
+  calc_wrong: '计算错误-全错',
+  ignored: '忽略'
+};
+const GRADE_ORDER = ['correct', 'half', 'calc_half', 'stuck', 'not_written', 'wrong', 'calc_wrong', 'ignored'];
+const VERDICT_SET = {correct: 1, half: 1, calc_half: 1, stuck: 1, not_written: 1, wrong: 1, calc_wrong: 1, ignored: 1};
+const HALF_VERDICTS = {half: 1, calc_half: 1};
+const WRONG_VERDICTS = {wrong: 1, calc_wrong: 1};
+
+function gradingOf(data, number) {
+  const all = (data && data.grading) || {};
+  const item = all[String(number)] || {};
+  const verdict = VERDICT_SET[item.verdict] ? item.verdict : '';
+  return {
+    verdict: verdict,
+    note: String(item.note || ''),
+    studentChoice: String(item.student_choice || '').toUpperCase()
+  };
+}
+
+function gradingSummary(data) {
+  const counts = {correct: 0, half: 0, calc_half: 0, stuck: 0, not_written: 0, wrong: 0, calc_wrong: 0, ignored: 0, ungraded: 0};
+  (data.questions || []).forEach((question) => {
+    const verdict = gradingOf(data, question.number).verdict;
+    if (verdict) counts[verdict] += 1;
+    else counts.ungraded += 1;
+  });
+  // 计算错误-半对按半对算，计算错误-全错按错算；逐档位数量另留在 calc_half / calc_wrong 里
+  counts.halfTotal = counts.half + counts.calc_half;
+  counts.wrongTotal = counts.wrong + counts.calc_wrong;
+  counts.wrongBook = counts.halfTotal + counts.stuck + counts.wrongTotal;
+  counts.total = (data.questions || []).length;
+  return counts;
+}
+
+function gradeSummaryText(data) {
+  const counts = gradingSummary(data);
+  const halfNote = counts.calc_half ? `（含计算错误 ${counts.calc_half}）` : '';
+  const wrongNote = counts.calc_wrong ? `（含计算错误 ${counts.calc_wrong}）` : '';
+  const unansweredNote = counts.not_written ? ` · 没写/没拍到 ${counts.not_written}` : '';
+  return `已批 ${counts.total - counts.ungraded}/${counts.total} · 对 ${counts.correct} · 半对 ${counts.halfTotal}${halfNote} · 不会 ${counts.stuck}${unansweredNote} · 错 ${counts.wrongTotal}${wrongNote} · 忽略 ${counts.ignored}`;
+}
+
+/* 题号芯片（上方 1..N）按批改结果显示颜色：绿=对、黄=半对、红=错/不会、灰=没写/忽略。
+   data-verdict 为空表示还没批改，保持白底。保存判定后就地改属性，不重绘整块（滚动位置不动）。 */
+function chipVerdictAttr(verdict) {
+  return verdict ? ` data-verdict="${esc(verdict)}"` : '';
+}
+
+function chipLegendHtml() {
+  return '<span class="chip-legend" aria-hidden="true">' +
+    '<span><i class="correct"></i>对</span>' +
+    '<span><i class="half"></i>半对（含计算·半对）</span>' +
+    '<span><i class="stuck"></i>不会</span>' +
+    '<span><i class="wrong"></i>错（含计算·全错）</span>' +
+    '<span><i class="not_written"></i>没写/没拍到</span>' +
+    '<span><i class="ignored"></i>忽略</span>' +
+    '</span>';
+}
+
+function syncChipVerdict(number, verdict) {
+  const chip = document.querySelector(`.nav-chips .chip[data-q="${number}"]`);
+  if (!chip) return;
+  if (verdict) chip.dataset.verdict = verdict;
+  else chip.removeAttribute('data-verdict');
+  chip.title = verdict ? `第 ${number} 题 · ${GRADE_LABELS[verdict] || verdict}` : `第 ${number} 题 · 未批改`;
+}
+
+function gradeButtonsHtml(number, current) {
+  return GRADE_ORDER.map((verdict) => (
+    `<button class="grade-btn${current === verdict ? ' on' : ''}" type="button" ` +
+    `aria-pressed="${current === verdict}" data-grade-btn="${verdict}" data-verdict="${verdict}" data-q="${number}">${GRADE_LABELS[verdict]}</button>`
+  )).join('');
+}
+
+/* 选择题「学生选答」：老师点一下学生实际选的 A-F，报告里就能写「选了 X、正确 Y」。
+   单选再点一次取消；多选可叠加。非选择题不显示。 */
+const CHOICE_TYPES = {single_choice: 1, multi_choice: 1};
+const TYPE_LABELS = {single_choice: '选择', multi_choice: '多选', fill_in_blank: '填空', detailed_answer: '解答'};
+
+function isChoiceQuestion(question) {
+  return Boolean(question && CHOICE_TYPES[String(question.type || '')]);
+}
+
+function choiceLetters(question) {
+  const count = (String((question && question.content) || '').match(/\\item\b/g) || []).length;
+  const size = Math.min(6, Math.max(2, count || 4));
+  return 'ABCDEF'.slice(0, size).split('');
+}
+
+function choicePickHtml(question, current) {
+  if (!isChoiceQuestion(question)) return '';
+  const picked = String((current && current.studentChoice) || '');
+  const buttons = choiceLetters(question).map((letter) => (
+    `<button type="button" class="pick-btn${picked.includes(letter) ? ' on' : ''}" ` +
+    `data-choice-q="${question.number}" data-choice-label="${letter}" ` +
+    `title="标记学生选了 ${letter}">${letter}</button>`
+  )).join('');
+  const multi = String(question.type) === 'multi_choice';
+  return `<div class="choice-pick-row"><span class="lbl">学生选答</span>${buttons}` +
+    `<span class="hint">${multi ? '可多选' : '单选，再点一次取消'}；报告里会写成「选了 X（正确 Y）」</span></div>`;
+}
+
+/* 错题 Word 下载（浏览器直接取 blob，避免页面跳走）
+   version=teacher 含答案解析与批注；version=student 是空白重做卷。 */
+async function downloadWrittenWrongDoc(homeworkId, button, version) {
+  if (button) button.disabled = true;
+  try {
+    const query = version ? `?version=${encodeURIComponent(version)}` : '';
+    const response = await fetch(`/api/written/homeworks/${homeworkId}/wrong-export.docx${query}`, {
+      headers: {'X-Local-Token': token}
+    });
+    if (!response.ok) {
+      let detail = '导出失败';
+      try { detail = (await response.json()).detail || detail; } catch (e) {}
+      throw new Error(detail);
+    }
+    const blob = await response.blob();
+    let filename = '大题作业错题.docx';
+    const disposition = response.headers.get('Content-Disposition') || '';
+    const encoded = disposition.match(/filename\*=utf-8''([^;]+)/i);
+    const plain = disposition.match(/filename="([^"]+)"/i);
+    try {
+      if (encoded) filename = decodeURIComponent(encoded[1]);
+      else if (plain) filename = plain[1];
+    } catch (e) {}
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+/* 学生版错题导出后：问老师要不要把这几道错题做成今天的一份新作业。
+   新作业由后端按原题号顺序重建 1..N，标题写「X月X日错题重现」，学生重做后拍照上传即可。 */
+async function offerWrongRedo(detail) {
+  const title = String((detail && detail.title) || '这份作业');
+  const ok = window.confirm(
+    `学生版已导出。\n\n要不要现在创建一份今天的「错题重现」作业？\n` +
+    `把「${title}」里判为半对 / 不会 / 错的题重新排成一份新作业，学生重做后拍照上传。`
+  );
+  if (!ok) return;
+  try {
+    const result = await api(`/api/written/homeworks/${detail.id}/wrong-redo`, {method: 'POST'});
+    await loadList();
+    if (result && result.id) await openDetail(result.id);
+    $('detailStatus').textContent = `已创建「${result.title}」· ${result.question_count} 题，学生拍照上传重做即可`;
+  } catch (error) {
+    window.alert('创建错题重现作业失败：' + error.message);
+  }
+}
+
+function renderDetail(data) {
+  const questions = data.questions || [];
+  const layouts = data.layout || [];
+  const splitDays = Number(data.split_days || 0);
+  const dayRows = Array.isArray(data.days) ? data.days : [];
+  const splitMode = splitDays > 1 && dayRows.length > 0;
+  const dayOf = (number) => {
+    const row = dayRows.find((item) => Number(number) >= Number(item.from) && Number(number) <= Number(item.to));
+    return row ? Number(row.day) : 0;
+  };
+  const dayRangeLabel = (row) => (Number(row.to) > Number(row.from) ? Number(row.from) + '–' + Number(row.to) : String(Number(row.from)));
+  const pages = (data.submission && data.submission.pages) || [];
+  const grading = data.grading || {};
+  const isAnswerCard = data.paper_mode === 'answer_card';
+  const cropMap = (data.submission && data.submission.crops) || {};
+  const cropMode = isAnswerCard && Object.keys(cropMap).length > 0;
+  const pageLabel = isAnswerCard
+    ? `试卷 ${Number(data.worksheet_pages || 0)} 页 · 答题卡 ${Number(data.answer_card_pages || data.page_count || 0)} 页`
+    : `${data.page_count} 页`;
+  $('detailStatus').textContent = `${questions.length} 题 · ${pageLabel}${splitMode ? ' · 分 ' + splitDays + ' 天完成' : ''}${data.estimated_minutes ? ' · 预计 ' + Number(data.estimated_minutes) + ' 分钟' : ''} · ${data.outline_label || 'K12 大纲'}`;
+
+  const chips = questions.map((q) => {
+    const verdict = gradingOf(data, q.number).verdict;
+    const day = dayOf(q.number);
+    const dayText = splitMode && day ? ` · 第 ${day} 天` : '';
+    const title = verdict
+      ? `第 ${q.number} 题${dayText} · ${GRADE_LABELS[verdict] || verdict}`
+      : `第 ${q.number} 题${dayText} · 未批改`;
+    return `<button class="chip" type="button" data-q="${q.number}"${splitMode && day ? ' data-day="' + day + '"' : ''}${chipVerdictAttr(verdict)} title="${esc(title)}">${q.number}</button>`;
+  }).join('');
+
+  // 左栏：学生上传的作答照片。
+  // 2026-11-19 起学生可以一次把所有照片传上来（顺序可能乱、也可能漏拍），
+  // 后端用多模态模型认出「每张照片是哪几题」，所以左栏按照片题号排好，
+  // 并在顶上写明 AI 认出来的漏题 / 重复情况。
+  const photos = (data.submission && data.submission.photos) || [];
+  const photoMode = photos.length > 0;
+  const analysis = (data.submission && data.submission.analysis) || {};
+  const missing = (data.submission && data.submission.missing) || [];
+  const duplicates = (data.submission && data.submission.duplicates) || {};
+  const unmatched = (data.submission && data.submission.unmatched) || [];
+  const questionToPhoto = new Map();
+  photos.forEach((photo) => {
+    (photo.questions || []).forEach((number) => {
+      if (!questionToPhoto.has(Number(number))) questionToPhoto.set(Number(number), Number(photo.index));
+    });
+  });
+
+  const pageUrls = new Map();
+  pages.forEach((page) => pageUrls.set(Number(page.index), String(page.url || '')));
+  const pageBoxes = new Map();
+  const pageOfNumber = new Map();
+  layouts.forEach((box) => {
+    const page = Number(box.page) + 1;
+    if (!Number.isFinite(page) || page < 1) return;
+    if (!pageBoxes.has(page)) pageBoxes.set(page, []);
+    pageBoxes.get(page).push(box);
+    const number = Number(box.number);
+    if (Number.isFinite(number)) pageOfNumber.set(number, page);
+  });
+  const pageNumbers = new Set();
+  pageUrls.forEach((url, index) => { if (url) pageNumbers.add(index); });
+  pageBoxes.forEach((boxes, index) => { if (boxes.length) pageNumbers.add(index); });
+  if (Number(data.page_count || 0) > 0) {
+    for (let index = 1; index <= Number(data.page_count); index += 1) pageNumbers.add(index);
+  }
+  const totalPages = pageNumbers.size ? Math.max.apply(null, Array.from(pageNumbers)) : 0;
+
+  let workItems = '';
+  let photoNotice = '';
+  if (cropMode) {
+    const analysisState = (data.submission && data.submission.analysis) || {};
+    const running = analysisState.status === 'running' || analysisState.status === 'pending' || (data.submission && data.submission.analysis_running);
+    if (running) {
+      photoNotice = '<div class="msg run">正在按答题卡页序切出每道题的作答框…</div>';
+    } else if (missing.length) {
+      photoNotice = `<div class="msg warn"><b>答题卡还缺第 ${missing.join('、')} 题。</b>按页上传整份答题卡后，系统才能切全；缺的题可以先人工核对。</div>`;
+    } else if (analysisState.status === 'failed') {
+      photoNotice = `<div class="msg err">答题卡切图没成功（${esc(analysisState.error || '请检查页序')}）。请按答题卡页序重新上传整份答题卡。</div>`;
+    } else {
+      photoNotice = `<div class="msg ok">已按答题卡切出 ${Object.keys(cropMap).length} 道题的作答框；左栏一题一张，点题号可直接跳转。</div>`;
+    }
+    workItems = photoNotice + questions.map((q) => {
+      const crop = cropMap[String(q.number)] || {};
+      const url = String(crop.url || '');
+      const page = Number(crop.page || 0);
+      const photo = Number(crop.photo || 0);
+      if (!url) {
+        return `<div class="page-shot" data-crop-number="${q.number}">
+          <div class="page-shot-head"><b>第 ${q.number} 题</b><span class="muted">还没切到这一题</span></div>
+          <div class="page-missing">答题卡这一题还没上传或没认出来</div>
+        </div>`;
+      }
+      return `<div class="page-shot" data-crop-number="${q.number}">
+        <div class="page-shot-head">
+          <span class="shot-label"><b>第 ${q.number} 题</b><span class="muted">答题卡第 ${page || '?'} 页 · 第 ${photo || '?'} 张</span></span>
+          ${photo ? `<span class="photo-tools" role="group" aria-label="旋转这张答题卡照片">
+            <button type="button" data-rotate="left" data-rotate-photo="${photo}" title="向左转 90°（整页答题卡一起转，作答框会自动重切）">↺ 左转</button>
+            <button type="button" data-rotate="right" data-rotate-photo="${photo}" title="向右转 90°（整页答题卡一起转，作答框会自动重切）">↻ 右转</button>
+          </span>` : ''}
+        </div>
+        <div class="page-frame"><img src="${esc(url)}" alt="第${q.number}题作答" loading="lazy"></div>
+      </div>`;
+    }).join('');
+    const pagePhotos = photos.map((photo) => `<details style="margin:10px 11px">
+      <summary class="muted" style="cursor:pointer">查看答题卡整页照片 ${Number(photo.index || '')}</summary>
+      <div class="page-frame" style="margin-top:6px"><img src="${esc(photo.url || '')}" alt="答题卡整页" loading="lazy"></div>
+    </details>`).join('');
+    if (pagePhotos) workItems += pagePhotos;
+  } else if (photoMode) {
+    const running = analysis.status === 'running' || analysis.status === 'pending' || (data.submission && data.submission.analysis_running);
+    if (running) {
+      photoNotice = '<div class="msg run">AI 正在识别学生上传的照片对应哪几题…（页面上的照片可以照常查看）</div>';
+    } else if (analysis.status === 'failed') {
+      photoNotice = `<div class="msg err">AI 没能识别这批照片（${esc(analysis.error || '服务忙')}），请点「重新识别」，或直接看照片人工核对。</div>`;
+    } else if (splitMode) {
+      // 分天作业：按天报进度，老师一眼看出学生传了几天、哪一天还缺
+      const waiting = dayRows.filter((row) => !row.uploaded);
+      const partial = dayRows.filter((row) => row.uploaded && (row.missing || []).length);
+      if (waiting.length) {
+        photoNotice = `<div class="msg warn"><b>第 ${waiting.map((row) => row.day).join('、')} 天还没上传。</b>学生每天写完传当天照片，没传的那几天先空着，已传的照常批改。</div>`;
+      }
+      if (partial.length) {
+        photoNotice += partial.map((row) => `<div class="msg warn">第 ${row.day} 天（第 ${dayRangeLabel(row)} 题）还差第 ${(row.missing || []).slice(0, 20).join('、')} 题。</div>`).join('');
+      }
+      if (!waiting.length && !partial.length) {
+        photoNotice = `<div class="msg ok">分 ${splitDays} 天的照片都传齐了，每道题都拍到了。</div>`;
+      }
+    } else if (missing.length) {
+      photoNotice = `<div class="msg warn"><b>AI 识别：学生没拍到第 ${missing.join('、')} 题。</b>已上传的照片照常批改，漏拍的题可以让家长补拍。</div>`;
+    } else {
+      photoNotice = '<div class="msg ok">AI 识别：所有题都拍到了。</div>';
+    }
+    if (unmatched.length) {
+      photoNotice += `<div class="msg warn">照片 ${unmatched.join('、')} 没认出题号，需要人工对照。</div>`;
+    }
+    const dupNumbers = Object.keys(duplicates);
+    if (dupNumbers.length) {
+      photoNotice += `<div class="msg">第 ${dupNumbers.join('、')} 题在两张照片里都出现了，定位以先上传的那张为准。</div>`;
+    }
+    const photoGroups = splitMode
+      ? dayRows.map((row) => ({ row, items: photos.filter((photo) => Number(photo.day) === Number(row.day)) })).filter((group) => group.items.length)
+      : [{ row: null, items: photos }];
+    workItems = photoGroups.map((group) => {
+      const ordered = group.items.slice().sort((left, right) => {
+        const a = (left.questions || [])[0] || 9999;
+        const b = (right.questions || [])[0] || 9999;
+        return a - b || Number(left.index) - Number(right.index);
+      });
+      const head = group.row
+        ? `<div class="photo-day-head">第 ${group.row.day} 天 · 第 ${dayRangeLabel(group.row)} 题（${(group.row.missing || []).length ? '还差 ' + group.row.missing.length + ' 题' : '这天的拍全了'}）</div>`
+        : '';
+      return head + ordered.map((photo) => {
+        const numbers = photo.questions || [];
+        // 标题写题号（老师按题改作业），副标题才是学生上传的第几张 —— 学生上传顺序
+        // 可能是乱的，把「照片 2 排在照片 1 前面」当标题会看懵。
+        const label = numbers.length ? `第 ${numbers.join('、')} 题` : '没认出题号';
+        const dayNote = Number(photo.day || 0) ? `第 ${Number(photo.day)} 天` : '';
+        const note = numbers.length
+          ? `${dayNote ? dayNote + ' · ' : ''}学生上传的第 ${photo.index} 张`
+          : `${dayNote ? dayNote + ' · ' : ''}学生上传的第 ${photo.index} 张 · 人工核对`;
+        return `<div class="page-shot" data-photo="${photo.index}">
+          <div class="page-shot-head">
+            <span class="shot-label"><b>${esc(label)}</b><span class="muted">${esc(note)}</span></span>
+            <span class="photo-tools" role="group" aria-label="旋转这张照片">
+              <button type="button" data-rotate="left" data-rotate-photo="${photo.index}" title="向左转 90°（照片拍歪、拍倒时用）">↺ 左转</button>
+              <button type="button" data-rotate="right" data-rotate-photo="${photo.index}" title="向右转 90°（照片拍歪、拍倒时用）">↻ 右转</button>
+            </span>
+          </div>
+          <div class="page-frame"><img src="${esc(photo.url)}" alt="第${numbers.join('、')}题作答" loading="lazy"></div>
+        </div>`;
+      }).join('');
+    }).join('');
+  }
+  for (let index = 1; index <= totalPages && !photoMode; index += 1) {
+    const url = pageUrls.get(index) || '';
+    const boxes = (pageBoxes.get(index) || []).slice().sort((left, right) => Number(left.number) - Number(right.number));
+    const label = boxes.length ? `第 ${boxes.map((box) => box.number).join('、')} 题` : '本页';
+    if (!url) {
+      workItems += `<div class="page-shot" data-page="${index}">
+        <div class="page-shot-head"><b>第 ${index} 页</b><span class="muted">${esc(label)} · 学生还没上传</span></div>
+        <div class="page-missing">这一页还没有上传</div>
+      </div>`;
+      continue;
+    }
+    workItems += `<div class="page-shot" data-page="${index}">
+      <div class="page-shot-head"><b>第 ${index} 页</b><span class="muted">${esc(label)}</span></div>
+      <div class="page-frame"><img src="${esc(url)}" alt="第${index}页作答" loading="lazy"></div>
+    </div>`;
+  }
+  if (!workItems) {
+    workItems = '<div class="empty">学生还没上传作答照片。把右侧「复制上传链接」发给学生即可。</div>';
+  }
+  let uploadSummary = `${pages.length}/${data.page_count} 页已上传`;
+  if (photos.length) {
+    const covered = Number((data.submission && (data.submission.covered || []).length) || 0);
+    const total = Number((data.submission && data.submission.question_total) || questions.length || 0);
+    const uploadedDays = splitMode ? dayRows.filter((row) => row.uploaded).length : 0;
+    uploadSummary = cropMode
+      ? `已传 ${photos.length} 张答题卡 · 切出 ${Object.keys(cropMap).length}/${total} 题`
+      : (splitMode
+          ? `已传 ${uploadedDays}/${splitDays} 天 · ${photos.length} 张照片 · 覆盖 ${covered}/${total} 题`
+          : `已传 ${photos.length} 张照片 · 覆盖 ${covered}/${total} 题`);
+  }
+
+  const canGrade = Boolean(data.submission);
+  const ansItems = questions.map((q) => {
+    const answer = q.answer || {};
+    const current = gradingOf(data, q.number);
+    const blocks = [];
+    if (answer.answer) blocks.push(`<div class="ans-block answer"><span class="lab">答案</span><div data-rich></div></div>`);
+    if (answer.detail) blocks.push(`<div class="ans-block detail"><span class="lab">详解</span><div data-rich></div></div>`);
+    if (answer.analysis) blocks.push(`<div class="ans-block analysis"><span class="lab">分析</span><div data-rich></div></div>`);
+    if (!blocks.length) blocks.push(`<div class="ans-block detail"><div data-rich>${'（暂无答案）'}</div></div>`);
+    const gradeBlock = canGrade ? `
+      <div class="grade-row" data-grade-row="${q.number}">
+        <span class="lbl" title="再点一次已选判定，即可取消">批改</span>
+        ${gradeButtonsHtml(q.number, current.verdict)}
+        <span class="grade-status" data-grade-status="${q.number}">${current.verdict ? '已保存' : '未批改'}</span>
+      </div>
+      ${choicePickHtml(q, current)}
+      <textarea class="grade-note" data-note="${q.number}" rows="2" placeholder="备注（可选，失焦自动保存；写清错因，报告会自动归类）">${esc(current.note)}</textarea>` : `
+      <div class="grade-row"><span class="muted">学生上传作答后可批改</span></div>`;
+    return `<div class="ans-item" data-q="${q.number}" data-grade="${esc(current.verdict)}">
+      <div><span class="qtag">第 ${q.number} 题</span>${splitMode && dayOf(q.number) ? `<span class="muted">第 ${dayOf(q.number)} 天</span>` : ''}<span class="muted">${esc(q.difficulty_name || '')}</span>
+        <span class="q-tools">
+          <button class="rep" type="button" data-repq="${q.number}" title="从题库里换一道题（题号不变）">换题</button>
+          <button class="del" type="button" data-delq="${q.number}" title="从作业里删掉这道题">删题</button>
+        </span>
+      </div>
+      <div class="stem" data-stem></div>
+      ${blocks.join('')}
+      ${gradeBlock}
+    </div>`;
+  }).join('');
+
+  const summary = gradingSummary(data);
+  const canEdit = editable(data);
+  const wrongBookHint = Number(data.student_id || 0) > 0
+    ? ''
+    : '<span class="muted" style="color:#b54708">这份作业没有绑定学生，批改不会进入错题本</span>';
+  $('detail').classList.toggle('edit-mode', canEdit && state.editMode);
+  $('detail').innerHTML = `
+    <div class="detail-head">
+      <h2>${esc(data.title)}</h2>
+      ${data.pdf_url ? `<a class="chip" href="${esc(data.pdf_url)}" target="_blank" rel="noopener">${isAnswerCard ? '下载试卷' : '下载作业 PDF'}</a>` : ''}
+      ${isAnswerCard && data.answer_card_pdf_url ? `<a class="chip" href="${esc(data.answer_card_pdf_url)}" target="_blank" rel="noopener">下载答题卡</a>` : ''}
+      ${isAnswerCard && data.answer_key_pdf_url ? `<a class="chip" href="${esc(data.answer_key_pdf_url)}" target="_blank" rel="noopener">下载答案</a>` : ''}
+      ${isAnswerCard ? `<a class="chip" href="${esc(data.upload_url)}" target="_blank" rel="noopener">上传扫描件</a>` : ''}
+      <button class="chip" id="studentEntryQrBtn" type="button">学生入口二维码</button>
+      <button class="chip" id="copyLink" type="button">复制上传链接</button>
+      <button class="chip" id="editEstimateBtn" type="button">${data.estimated_minutes ? '改预估时间' : '设置预估时间'}</button>
+      ${canEdit ? `<button class="chip" id="editQBtn" type="button">${state.editMode ? '退出编辑' : '编辑作业'}</button>` : ''}
+      <button class="chip" id="deleteBtn" type="button" style="color:#b42318;border-color:#f3c4c0">删除</button>
+      ${photoMode && (analysis.status === 'failed' || analysis.status === 'partial')
+        ? '<button class="chip" id="reanalyzePhotos" type="button">重新识别照片</button>' : ''}
+      <span class="muted">${uploadSummary}</span>
+      ${wrongBookHint}
+    </div>
+    <div class="detail-head" style="margin:-2px 0 8px">
+      <span class="grade-summary" id="gradeSummary">${esc(gradeSummaryText(data))}</span>
+      <button class="chip" id="exportWrong" type="button" ${summary.wrongBook ? '' : 'disabled'} title="导出判为「半对 / 不会 / 错」的题，教师版：含答案、解析和你的批注">导出错题 Word（教师版）</button>
+      <button class="chip" id="exportWrongStudent" type="button" ${summary.wrongBook ? '' : 'disabled'} title="导出判为「半对 / 不会 / 错」的题，学生版：空白重做卷，不含答案、解析和批注">导出错题 Word（学生版）</button>
+      ${Number(data.student_id || 0) > 0 ? `<button class="chip" id="paperDiagnosis" type="button" ${summary.total > summary.ungraded ? '' : 'disabled'} title="${summary.total > summary.ungraded ? '把本次作业的逐题判定、选择题的学生选答和老师备注并入学情诊断报告' : '先批改至少一道题，再生成学情诊断报告'}">生成学情诊断报告</button>` : ''}
+      ${Number(data.student_id || 0) > 0 ? `<button class="chip" id="viewReport" type="button" style="display:none" title="打开这份作业最近一次生成的批改报告">查看学情报告</button>
+      <button class="chip" id="reportHistory" type="button" style="display:none" title="查看该学生的报告历史">报告历史</button>` : ''}
+      <span class="muted">再点一次已选判定可取消 · 半对 / 不会 / 错会自动进入错题本</span>
+    </div>
+    <div class="edit-bar">
+      <b>编辑作业</b>
+      <span class="muted">和「编辑讲义」一样：每道题可换题 / 删题，也能继续加题；改完会自动重新排版 PDF 与答题区。</span>
+      <button type="button" id="addQBtn" class="ghost">+ 加题</button>
+      <span class="spacer" style="flex:1"></span>
+      <span class="muted">${data.submission ? '学生已上传作答，不能改题' : '学生上传前可编辑'}</span>
+    </div>
+    <div class="nav-chips" style="margin-bottom:10px">${chips}${chipLegendHtml()}</div>
+    <div class="panes">
+      <div class="pane" id="paneWork">
+        <div class="pane-head">
+          <span title="点题号会滚到对应照片；照片可放大，放大后这一栏可以左右滚动；照片拍歪了点标题旁的 ↺ ↻ 旋转">学生作答<span class="pane-sub">（整张照片，含题干与答题区；歪了点照片标题旁 ↺ ↻）</span></span>
+          <span class="zoom-tools" role="group" aria-label="照片缩放">
+            <button type="button" data-zoom="out" title="缩小照片">−</button>
+            <span class="zoom-value" data-zoom-value aria-live="polite">100%</span>
+            <button type="button" data-zoom="in" title="放大照片（Ctrl/⌘ + 滚轮也可以）">＋</button>
+            <button type="button" data-zoom="adapt" title="恢复为适合栏宽的 100%">适应</button>
+          </span>
+        </div>
+        ${photoNotice}
+        ${workItems}
+      </div>
+      <div class="pane" id="paneAns">
+        <div class="pane-head"><span>题干 · 答案与解析 · 批改</span><span class="muted">可独立滚动</span></div>
+        ${ansItems || '<div class="empty">暂无题目</div>'}
+      </div>
+    </div>`;
+
+  // 填充题干与答案
+  const ansNodes = document.querySelectorAll('#paneAns .ans-item');
+  questions.forEach((q) => {
+    const ansNode = Array.from(ansNodes).find((node) => Number(node.dataset.q) === q.number);
+    if (!ansNode) return;
+    const stem = ansNode.querySelector('[data-stem]');
+    renderQuestion(stem, q);
+    const blocks = ansNode.querySelectorAll('.ans-block');
+    const values = [q.answer && q.answer.answer, q.answer && q.answer.detail, q.answer && q.answer.analysis].filter(Boolean);
+    let cursor = 0;
+    blocks.forEach((block) => {
+      const holder = block.querySelector('[data-rich]');
+      if (!holder || holder.textContent.indexOf('暂无答案') !== -1) return;
+      renderRich(holder, values[cursor] || '');
+      cursor += 1;
+    });
+  });
+
+  const refreshGradeHeader = () => {
+    const header = $('gradeSummary');
+    if (header) header.textContent = gradeSummaryText(data);
+    const counts = gradingSummary(data);
+    const hasWrong = Boolean(counts.wrongBook);
+    ['exportWrong', 'exportWrongStudent'].forEach((id) => {
+      const button = $(id);
+      if (button) button.disabled = !hasWrong;
+    });
+    const diagnosis = $('paperDiagnosis');
+    if (diagnosis && diagnosis.getAttribute('aria-busy') !== 'true') {
+      diagnosis.disabled = counts.total === counts.ungraded;
+      diagnosis.title = diagnosis.disabled ? '先批改至少一道题，再生成学情诊断报告'
+        : '把本次作业的逐题判定、学生选答和老师备注并入学情诊断报告';
+    }
+  };
+
+  // 题号联动：左栏滚到这道题所在的整页，右栏滚到这道题的答案卡。
+  // 页面不再画紫色高亮框，layout 只负责「题号 → 页码」。
+  const selectQuestion = (number) => {
+    document.querySelectorAll('.chip[data-q]').forEach((chip) => {
+      chip.classList.toggle('on', Number(chip.dataset.q) === number);
+    });
+    const workPane = $('paneWork');
+    const photoIndex = questionToPhoto.get(Number(number));
+    const photoShot = workPane && photoIndex ? workPane.querySelector(`.page-shot[data-photo="${photoIndex}"]`) : null;
+    const cropShot = cropMode && workPane ? workPane.querySelector(`.page-shot[data-crop-number="${number}"]`) : null;
+    const page = pageOfNumber.get(number);
+    const shot = cropShot || photoShot || (workPane && page ? workPane.querySelector(`.page-shot[data-page="${page}"]`) : null);
+    if (workPane && shot) {
+      // 34px 是吸顶的「学生作答」标题条，滚到页码/照片标题正下方
+      workPane.scrollTo({top: Math.max(0, shot.offsetTop - 34), behavior: 'smooth'});
+    }
+    const ansNode = document.querySelector(`#paneAns .ans-item[data-q="${number}"]`);
+    const ansPane = $('paneAns');
+    if (ansNode && ansPane) {
+      ansPane.scrollTo({top: Math.max(0, ansNode.offsetTop - 8), behavior: 'smooth'});
+    }
+  };
+  document.querySelectorAll('.chip[data-q]').forEach((chip) => {
+    chip.addEventListener('click', () => selectQuestion(Number(chip.dataset.q)));
+  });
+
+  // 接口返回整份作业的批改表，按点击顺序保存，避免连点或备注失焦相互覆盖。
+  const gradePane = $('paneAns');
+  let gradeQueue = Promise.resolve();
+  const saveGrade = (number, patch) => {
+    gradeQueue = gradeQueue.then(() => persistGrade(number, typeof patch === 'function' ? patch() : patch));
+  };
+  const persistGrade = async (number, patch) => {
+    const status = gradePane.querySelector(`[data-grade-status="${number}"]`);
+    if (status) status.textContent = '保存中…';
+    try {
+      const result = await api(`/api/written/homeworks/${data.id}/grading/${number}`, {
+        method: 'PATCH',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(patch)
+      });
+      data.grading = result.grading || {};
+      if (!gradePane.isConnected) {
+        syncListGrading(data.id, data.grading);
+        return;
+      }
+      const current = gradingOf(data, number);
+      const node = document.querySelector(`#paneAns .ans-item[data-q="${number}"]`);
+      if (node) node.dataset.grade = current.verdict;
+      document.querySelectorAll(`[data-grade-btn][data-q="${number}"]`).forEach((button) => {
+        const selected = button.dataset.gradeBtn === current.verdict;
+        button.classList.toggle('on', selected);
+        button.setAttribute('aria-pressed', String(selected));
+      });
+      // 上方题号芯片跟着变色（对=绿 / 半对=黄 / 错、不会=红 / 忽略=灰 / 清空=白）
+      syncChipVerdict(number, current.verdict);
+      // 学生选答按钮就地同步（只改 class，不重绘右栏，滚动位置不动）
+      const picked = gradingOf(data, number).studentChoice;
+      document.querySelectorAll(`[data-choice-q="${number}"]`).forEach((button) => {
+        button.classList.toggle('on', picked.includes(button.dataset.choiceLabel));
+      });
+      const noteBox = document.querySelector(`[data-note="${number}"]`);
+      if (noteBox && document.activeElement !== noteBox) noteBox.value = current.note;
+      if (status) {
+        const warn = result.wrong_book && result.wrong_book.linked === false
+          && (current.verdict === 'wrong' || current.verdict === 'half');
+        status.textContent = warn ? (result.wrong_book.reason || '未写入错题本') : (current.verdict ? '已保存' : '未批改');
+      }
+      refreshGradeHeader();
+      // 左栏「已批 X/Y」与组头「待批 N」跟着实时变
+      syncListGrading(data.id, data.grading);
+    } catch (error) {
+      if (status) status.textContent = '保存失败：' + error.message;
+    }
+  };
+  document.querySelectorAll('[data-grade-btn]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const number = Number(button.dataset.q);
+      const noteBox = document.querySelector(`[data-note="${number}"]`);
+      const verdict = button.dataset.gradeBtn;
+      const note = noteBox ? noteBox.value : undefined;
+      // 空字符串明确撤销判定；不传 verdict 才是只改备注/选答。
+      saveGrade(number, () => ({verdict: gradingOf(data, number).verdict === verdict ? '' : verdict, note}));
+    });
+  });
+  document.querySelectorAll('[data-note]').forEach((box) => {
+    let last = box.value;
+    box.addEventListener('blur', () => {
+      if (box.value === last) return;
+      last = box.value;
+      saveGrade(Number(box.dataset.note), {note: box.value});
+    });
+  });
+
+  // 选择题：点学生实际所选的选项（单选可取消，多选可叠加），立即保存
+  document.querySelectorAll('[data-choice-q]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const number = Number(button.dataset.choiceQ);
+      const question = (data.questions || []).find((item) => Number(item.number) === number);
+      const current = gradingOf(data, number);
+      const letter = String(button.dataset.choiceLabel || '');
+      const chosen = new Set(current.studentChoice.split(''));
+      if (String(question && question.type) === 'multi_choice') {
+        if (chosen.has(letter)) chosen.delete(letter); else chosen.add(letter);
+      } else {
+        const already = chosen.has(letter);
+        chosen.clear();
+        if (!already) chosen.add(letter);
+      }
+      saveGrade(number, {student_choice: [...chosen].sort().join('')});
+    });
+  });
+
+  // 错题导出两个版本：教师版（含答案解析与批注）/ 学生版（空白重做卷）
+  const bindWrongExport = (button, version, baseLabel) => {
+    if (!button) return;
+    button.addEventListener('click', async () => {
+      button.textContent = '正在生成…';
+      try {
+        await downloadWrittenWrongDoc(data.id, button, version);
+        button.textContent = '已导出';
+        // 学生版是给他重做用的：导出后问一句要不要直接生成今天的「错题重现」作业。
+        if (version === 'student') await offerWrongRedo(data);
+      } catch (error) {
+        $('detailStatus').textContent = error.message;
+        button.textContent = baseLabel;
+      } finally {
+        setTimeout(() => { button.textContent = baseLabel; }, 1600);
+      }
+    });
+  };
+  bindWrongExport($('exportWrong'), 'teacher', '导出错题 Word（教师版）');
+  bindWrongExport($('exportWrongStudent'), 'student', '导出错题 Word（学生版）');
+
+  // 模块七直接查看/导出刚生成的报告：只显示最近一份，报告页支持报告历史与导出
+  const viewReport = $('viewReport');
+  const reportHistory = $('reportHistory');
+  let reportInfo = null;
+  const refreshReportButtons = async (detail) => {
+    if (!detail || !Number(detail.student_id || 0)) {
+      reportInfo = null;
+      if (viewReport) viewReport.style.display = 'none';
+      if (reportHistory) reportHistory.style.display = 'none';
+      return;
+    }
+    try {
+      const info = await api(`/api/written/homeworks/${detail.id}/diagnosis`);
+      if (!state.detail || Number(state.detail.id) !== Number(detail.id)) return;
+      reportInfo = info && info.exists ? info : null;
+      if (viewReport) viewReport.style.display = reportInfo ? '' : 'none';
+      if (reportHistory) reportHistory.style.display = reportInfo ? '' : 'none';
+    } catch (error) {
+      reportInfo = null;
+      if (viewReport) viewReport.style.display = 'none';
+      if (reportHistory) reportHistory.style.display = 'none';
+    }
+  };
+  if (viewReport) {
+    viewReport.addEventListener('click', () => {
+      if (!reportInfo) return;
+      const url = `/learning-diagnosis?studentId=${Number(data.student_id)}&studentName=${encodeURIComponent(data.student_name || '学生')}&diagnosisId=${Number(reportInfo.diagnosis_id)}`;
+      window.open(url, '_blank', 'noopener');
+    });
+  }
+  if (reportHistory) {
+    reportHistory.addEventListener('click', () => {
+      const url = `/learning-diagnosis?studentId=${Number(data.student_id)}&studentName=${encodeURIComponent(data.student_name || '学生')}&history=1`;
+      window.open(url, '_blank', 'noopener');
+    });
+  }
+  refreshReportButtons(data);
+
+  const paperDiagnosis = $('paperDiagnosis');
+  if (paperDiagnosis) {
+    paperDiagnosis.addEventListener('click', async () => {
+      paperDiagnosis.disabled = true;
+      paperDiagnosis.setAttribute('aria-busy', 'true');
+      paperDiagnosis.textContent = '正在生成…';
+      try {
+        const report = await api(`/api/written/homeworks/${data.id}/diagnosis`, {method: 'POST'});
+        const diagnosisId = Number(report && report.diagnosis_id || 0);
+        const url = `/learning-diagnosis?studentId=${Number(data.student_id)}&studentName=${encodeURIComponent(data.student_name || '学生')}${diagnosisId ? `&diagnosisId=${diagnosisId}` : ''}`;
+        window.open(url, '_blank', 'noopener');
+        paperDiagnosis.textContent = '报告已生成';
+        await refreshReportButtons(data);
+      } catch (error) {
+        alert(error.message || '生成学情诊断失败');
+        paperDiagnosis.textContent = '生成学情诊断报告';
+      } finally {
+        paperDiagnosis.removeAttribute('aria-busy');
+        if (paperDiagnosis.isConnected) refreshGradeHeader();
+        setTimeout(() => { paperDiagnosis.textContent = '生成学情诊断报告'; }, 1800);
+      }
+    });
+  }
+
+  const studentEntryQrBtn = $('studentEntryQrBtn');
+  if (studentEntryQrBtn) {
+    studentEntryQrBtn.addEventListener('click', () => $('studentEntryQrDialog')?.showModal());
+    $('studentEntryQrClose')?.addEventListener('click', () => $('studentEntryQrDialog')?.close());
+    $('studentEntryQrCopy')?.addEventListener('click', async () => {
+      const url = '';
+      const btn = $('studentEntryQrCopy');
+      try {
+        await navigator.clipboard.writeText(url);
+        if (btn) btn.textContent = '已复制';
+      } catch (error) {
+        window.prompt('复制这个链接发给学生：', url);
+      }
+      setTimeout(() => { if (btn) btn.textContent = '复制链接'; }, 1600);
+    });
+  }
+  const copyLink = $('copyLink');
+  if (copyLink) {
+    copyLink.addEventListener('click', async () => {
+      // 学生手机必须走闯关站（题库 8000 对公网是 403），后端给了绝对地址就用它
+      const url = data.student_url || (location.origin + data.upload_url);
+      try {
+        await navigator.clipboard.writeText(url);
+        copyLink.textContent = '已复制';
+      } catch (error) {
+        window.prompt('复制这个链接发给学生：', url);
+      }
+      setTimeout(() => { copyLink.textContent = '复制上传链接'; }, 1600);
+    });
+  }
+  // 打印前改预估时间：重新排版 PDF 首页，题号和学生已切好的作答图都不变
+  const reanalyzeBtn = $('reanalyzePhotos');
+  if (reanalyzeBtn) {
+    reanalyzeBtn.addEventListener('click', async () => {
+      reanalyzeBtn.disabled = true;
+      reanalyzeBtn.textContent = '正在识别…';
+      try {
+        await api(`/api/written/homeworks/${data.id}/analyze`, {method: 'POST'});
+      } catch (error) {
+        reanalyzeBtn.disabled = false;
+        reanalyzeBtn.textContent = '重新识别照片';
+        alert(error.message || '重新识别失败');
+        return;
+      }
+      // 后台线程识别；这里轮询详情，结束后自动重绘（最多等 2 分钟）
+      let tries = 0;
+      const timer = setInterval(async () => {
+        tries += 1;
+        try {
+          const fresh = await api('/api/written/homeworks/' + data.id);
+          const status = ((fresh.submission && fresh.submission.analysis) || {}).status || '';
+          if (status !== 'running' && status !== 'pending') {
+            clearInterval(timer);
+            state.detail = fresh;
+            renderDetail(fresh);
+            renderList();
+          }
+        } catch (error) {
+          clearInterval(timer);
+        }
+        if (tries > 48) clearInterval(timer);
+      }, 2500);
+    });
+  }
+  const estimateBtn = $('editEstimateBtn');
+  if (estimateBtn) {
+    estimateBtn.addEventListener('click', async () => {
+      const current = Number(data.estimated_minutes || 0);
+      const raw = window.prompt('预估完成时间（分钟，填 0 或留空则不显示）：', current ? String(current) : '');
+      if (raw === null) return;
+      const minutes = Math.max(0, Math.min(600, parseInt(raw, 10) || 0));
+      if (minutes === current) return;
+      estimateBtn.disabled = true;
+      $('detailStatus').textContent = '正在重新排版 PDF 首页…';
+      try {
+        await api('/api/written/homeworks/' + data.id + '/estimate', {
+          method: 'PATCH',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({estimated_minutes: minutes})
+        });
+        await loadList();
+        await openDetail(data.id);
+        $('detailStatus').textContent = minutes
+          ? `预计 ${minutes} 分钟已印到首页，PDF 已更新，请重新下载/打印`
+          : '已取消预估时间，PDF 已更新，请重新下载/打印';
+      } catch (error) {
+        $('detailStatus').textContent = error.message;
+        estimateBtn.disabled = false;
+      }
+    });
+  }
+  const deleteBtn = $('deleteBtn');
+  if (deleteBtn) {
+    deleteBtn.addEventListener('click', async () => {
+      if (!window.confirm('删除这份作业会连同已上传的照片和批改记录一起删掉，确定吗？')) return;
+      await api('/api/written/homeworks/' + data.id, {method: 'DELETE'});
+      state.detail = null;
+      state.editMode = false;
+      $('detail').classList.remove('edit-mode');
+      $('detail').innerHTML = '<div class="empty">已删除。</div>';
+      $('detailStatus').textContent = '从左侧选择一份作业';
+      loadList();
+    });
+  }
+
+  // 编辑作业模式：换题 / 删题 / 加题，改完自动重排
+  const editQBtn = $('editQBtn');
+  if (editQBtn) {
+    editQBtn.addEventListener('click', () => {
+      state.editMode = !state.editMode;
+      $('detail').classList.toggle('edit-mode', state.editMode);
+      editQBtn.textContent = state.editMode ? '退出编辑' : '编辑作业';
+    });
+  }
+  document.querySelectorAll('[data-repq]').forEach((button) => {
+    button.addEventListener('click', () => openPick('replace', Number(button.dataset.repq)));
+  });
+  document.querySelectorAll('[data-delq]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const number = Number(button.dataset.delq);
+      if (!window.confirm(`删除第 ${number} 题？会重新排版 PDF，约 10-30 秒。`)) return;
+      $('detailStatus').textContent = '正在重新排版…';
+      button.disabled = true;
+      try {
+        const result = await api('/api/written/homeworks/' + data.id + '/questions/remove', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({numbers: [number]})
+        });
+        await loadList();
+        await openDetail(data.id);
+        $('detailStatus').textContent = `已删除第 ${number} 题，剩 ${result.question_count} 题 · ${result.page_count} 页`;
+      } catch (error) {
+        $('detailStatus').textContent = error.message;
+        button.disabled = false;
+      }
+    });
+  });
+  const addQBtn = $('addQBtn');
+  if (addQBtn) addQBtn.addEventListener('click', () => openPick('add', 0));
+
+  // 照片缩放控件挂到刚渲染出来的左栏（新建 / 换作业后整块 DOM 会重建）
+  setupPhotoZoom();
+}
+
+/* ---------- 新建：讲义同款「选知识点 + 每点几道题」 ---------- */
+/* 抽题过滤的记忆与提示：默认都开（不出这个学生出过的题 + 按学生年级设上限），
+   开关状态记在 localStorage，换学生时只更新提示，不改老师的选择。 */
+const WRITTEN_FILTER_KEY = 'mathbank_written_filters';
+
+function loadFilterPreference() {
+  let saved = {};
+  try {
+    saved = JSON.parse(localStorage.getItem(WRITTEN_FILTER_KEY) || '{}') || {};
+  } catch (error) {
+    saved = {};
+  }
+  if ($('skipHistory')) $('skipHistory').checked = saved.skipHistory !== false;
+  if ($('gradeCeiling')) $('gradeCeiling').checked = saved.gradeCeiling !== false;
+  if ($('historyDays')) $('historyDays').value = String(Math.max(0, Number(saved.historyDays) || 0));
+}
+
+function saveFilterPreference() {
+  try {
+    localStorage.setItem(WRITTEN_FILTER_KEY, JSON.stringify({
+      skipHistory: Boolean($('skipHistory') && $('skipHistory').checked),
+      gradeCeiling: Boolean($('gradeCeiling') && $('gradeCeiling').checked),
+      historyDays: Math.max(0, Number($('historyDays') && $('historyDays').value || 0))
+    }));
+  } catch (error) {
+    // 隐私模式下写不进 localStorage 不影响出题，忽略
+  }
+}
+
+function selectedStudentGrade() {
+  const option = $('studentSelect') && $('studentSelect').selectedOptions[0];
+  const text = String((option && option.textContent) || '');
+  const matched = text.match(/（(.+?)）\s*$/);
+  return matched ? matched[1].trim() : '';
+}
+
+function updateFilterHint() {
+  const hint = $('filterHint');
+  if (!hint) return;
+  const grade = selectedStudentGrade();
+  const ceiling = Boolean($('gradeCeiling') && $('gradeCeiling').checked);
+  const notes = [];
+  if (ceiling && grade) notes.push(`年级上限：${grade}。`);
+  if (ceiling && !grade) notes.push('这个学生档案没填年级，年级上限不会生效。');
+  if ($('skipHistory') && !$('skipHistory').checked) notes.push('未排除出过的题，可能重复出同一道。');
+  notes.push('大纲上的「共 N 题」是题库总量，抽题时会再按这里的设置筛一遍。');
+  hint.textContent = notes.join('');
+  hint.className = 'filter-hint' + (ceiling && !grade ? ' warn' : '');
+}
+
+function wireFilterEvents() {
+  if (state.filterWired) return;
+  state.filterWired = true;
+  ['skipHistory', 'gradeCeiling', 'historyDays'].forEach((id) => {
+    const element = $(id);
+    if (!element) return;
+    element.addEventListener('change', () => {
+      saveFilterPreference();
+      updateFilterHint();
+    });
+  });
+  if ($('studentSelect')) $('studentSelect').addEventListener('change', updateFilterHint);
+}
+
+function resetCreateView() {
+  state.preview = null;
+  state.removed = new Set();
+  state.shortageDismissed = false;
+  $('stepPick').style.display = '';
+  $('stepPreview').classList.remove('on');
+  $('pvList').innerHTML = '';
+  $('pvSummary').textContent = '';
+  $('pvWarn').textContent = '';
+  if ($('pvShortage')) {
+    $('pvShortage').hidden = true;
+    $('pvShortageText').textContent = '';
+  }
+  $('pvStatus').textContent = '';
+  $('pvStatus').className = 'status';
+  $('pvCreate').textContent = '生成作业';
+}
+
+async function openCreate() {
+  resetCreateView();
+  $('createStatus').textContent = '';
+  $('createStatus').className = 'status';
+  $('assignDate').value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  $('titleInput').value = '';
+  loadFilterPreference();
+  wireFilterEvents();
+  $('createDialog').showModal();
+  if (!state.concepts.length) await loadConcepts();
+  if (!$('studentSelect').options.length) await loadStudents();
+  updateFilterHint();
+  renderConcepts();
+}
+
+async function loadStudents() {
+  try {
+    const data = await api('/api/written/students');
+    $('studentSelect').innerHTML = (data.items || []).map((item) =>
+      `<option value="${item.id}">${esc(item.name)}（${esc(item.grade)}）</option>`).join('');
+  } catch (error) {
+    $('studentSelect').innerHTML = '<option value="">加载失败</option>';
+  }
+}
+
+async function loadConcepts() {
+  $('conceptCascade').innerHTML = '<div class="empty">加载大纲…</div>';
+  try {
+    // 一次性拿到逐级大纲树（每级带可用题量与五档难度题量），级联下拉直接用这棵树
+    const data = await api('/api/written/concept-tree?outline=' + encodeURIComponent(state.outline));
+    state.concepts = flattenTree(data.tree || []);
+    state.tree = {outline: data.outline || state.outline, nodes: new Map(), roots: data.tree || [], chain: []};
+    indexTree(state.tree.roots, null);
+    // 换题弹窗直接复用这份树，不必再拉一次
+    cacheTree(state.tree.outline || state.outline, state.tree.roots);
+    restoreLastChain();
+    renderConcepts();
+  } catch (error) {
+    state.concepts = [];
+    state.tree = {outline: state.outline, nodes: new Map(), roots: [], chain: []};
+    $('conceptCascade').innerHTML = '<div class="empty">' + esc(error.message) + '</div>';
+  }
+}
+
+function indexTree(nodes, parentId) {
+  (nodes || []).forEach((node) => {
+    if (!node || !node.id) return;
+    state.tree.nodes.set(String(node.id), node);
+    if (parentId) node.parent_id = parentId;
+    indexTree(node.children, node.id);
+  });
+}
+
+function flattenTree(nodes) {
+  // 只把「可抽题」的节点放进 concepts 池：K12 是末级知识点，学科网末级 / 章父节点都能选
+  const out = [];
+  const walk = (list) => {
+    (list || []).forEach((node) => {
+      if (!node || !node.id) return;
+      if (node.selectable !== false && (node.is_leaf || state.outline === 'legacy')) {
+        out.push(node);
+      }
+      walk(node.children);
+    });
+  };
+  walk(nodes);
+  return out;
+}
+
+function restoreLastChain() {
+  // 保留上次切大纲时的选择链（同一套大纲才恢复）
+  const chain = state.outlineChains[state.outline] || [];
+  state.tree.chain = chain.filter((id) => state.tree.nodes.has(String(id)));
+}
+
+function saveLastChain() {
+  state.outlineChains[state.outline] = state.tree.chain.slice();
+}
+
+async function switchOutline(kind) {
+  if (kind === state.outline) return;
+  // 两套大纲的节点 id 互不相通，切换时必须清空已选
+  if (state.picked.length) {
+    if (!confirm('切换大纲会清空已选的知识点，继续吗？')) return;
+    state.picked = [];
+  }
+  saveLastChain();
+  state.outline = kind;
+  $('conceptSearch').value = '';
+  state.filter = '';
+  $('conceptSearchHits').hidden = true;
+  document.querySelectorAll('#conceptTabs button').forEach((button) => {
+    button.classList.toggle('on', button.dataset.outline === kind);
+  });
+  await loadConcepts();
+}
+
+function defaultLevel() {
+  return $('globalLevel').value || 'max:level_3';
+}
+
+function levelOptions(current) {
+  const levels = [['level_1','容易'],['level_2','较易'],['level_3','中等'],['level_4','较难'],['level_5','难']];
+  const below = levels.map(([value, label]) =>
+    `<option value="max:${value}" ${current === 'max:' + value ? 'selected' : ''}>${label}及以下</option>`).join('');
+  const exact = levels.map(([value, label]) =>
+    `<option value="eq:${value}" ${(current === 'eq:' + value || current === value) ? 'selected' : ''}>只要${label}</option>`).join('');
+  return `<option value="any" ${current === 'any' ? 'selected' : ''}>不限难度</option>`
+    + `<optgroup label="该档及以下">${below}</optgroup>`
+    + `<optgroup label="只取该档">${exact}</optgroup>`;
+}
+
+function conceptById(id) {
+  return state.concepts.find((item) => String(item.id) === String(id)) || null;
+}
+
+function pickedIndex(id) {
+  return state.picked.findIndex((item) => String(item.id) === String(id));
+}
+
+/* 难度偏好 → 五档 id 集合，用于算「该难度下题库还有多少道题」 */
+const LEVEL_LABELS = {level_1: '容易', level_2: '较易', level_3: '中等', level_4: '较难', level_5: '难'};
+
+function levelIdsOf(spec) {
+  const text = String(spec || 'any');
+  const keys = Object.keys(LEVEL_LABELS);
+  if (text === 'any' || text === '') return keys;
+  const [, kind, value] = text.match(/^(max|eq|min):(level_[1-5])$/) || [];
+  const at = keys.indexOf(value);
+  if (!kind || at < 0) return keys;
+  if (kind === 'eq') return [value];
+  if (kind === 'max') return keys.slice(0, at + 1);
+  return keys.slice(at);
+}
+
+function availableFor(conceptId, spec) {
+  const info = conceptById(conceptId);
+  if (!info) return {count: 0, total: 0};
+  const counts = info.difficulty_counts || {};
+  const ids = levelIdsOf(spec);
+  const count = ids.reduce((sum, key) => sum + (Number(counts[key]) || 0), 0);
+  return {count: count, total: Number(info.detail_count) || 0, scoped: ids.length < 5};
+}
+
+function toggleConcept(id, on) {
+  const index = pickedIndex(id);
+  if (!on) {
+    if (index >= 0) state.picked.splice(index, 1);
+  } else if (index < 0) {
+    const item = conceptById(id);
+    state.picked.push({
+      id: String(id),
+      name: item ? item.title || item.name : '',
+      count: Math.max(1, Math.min(30, Number($('defaultCount').value) || 2)),
+      level: defaultLevel()
+    });
+  }
+  renderCascadeSelection();
+  renderChips();
+}
+
+function moveConcept(index, delta) {
+  const target = index + delta;
+  if (target < 0 || target >= state.picked.length) return;
+  const [item] = state.picked.splice(index, 1);
+  state.picked.splice(target, 0, item);
+  renderChips();
+}
+
+function setConceptCount(id, value) {
+  const entry = state.picked[pickedIndex(id)];
+  if (!entry) return;
+  entry.count = Math.max(1, Math.min(30, Number(value) || 1));
+  updateSummary();
+}
+
+function totalCount() {
+  return state.picked.reduce((sum, item) => sum + item.count, 0);
+}
+
+function updateSummary() {
+  $('pickedSummary').textContent = `已选 ${state.picked.length} 个知识点 / 共 ${totalCount()} 题`;
+}
+
+/* ---------- 逐级下拉（与模块二 / 备课台同款的「第 N 级」） ---------- */
+function lvlLabel(node) {
+  const bits = [];
+  bits.push((Number(node.detail_count) || 0) + ' 题');
+  if (node.total_count && Number(node.total_count) !== Number(node.detail_count)) {
+    bits.push('共 ' + node.total_count + ' 题可用');
+  }
+  return String(node.title || '未命名') + '（' + bits.join(' · ') + '）';
+}
+
+function levelCaption(depth) {
+  const labels = {1: '第 1 级', 2: '第 2 级', 3: '第 3 级', 4: '第 4 级', 5: '第 5 级', 6: '第 6 级', 7: '第 7 级'};
+  return labels[depth] || ('第 ' + depth + ' 级');
+}
+
+function renderConcepts() {
+  const host = $('conceptCascade');
+  if (!host) return;
+  if (!state.tree.roots.length) {
+    host.innerHTML = '<div class="empty">这一套大纲没有可出题的知识点</div>';
+    renderChips();
+    return;
+  }
+  const chain = state.tree.chain;
+  let html = '';
+  // 第 1 级：体系 / 年级
+  const rootOptions = state.tree.roots.map((node) =>
+    `<option value="${esc(node.id)}" ${String(chain[0] || '') === String(node.id) ? 'selected' : ''}>${esc(lvlLabel(node))}</option>`).join('');
+  html += `<div class="lvl" data-depth="0"><span>第 1 级 · ${state.outline === 'legacy' ? '大纲体系' : '年级'}</span>`
+    + `<select data-cascade="0"><option value="">-- 第 1 级 --</option>${rootOptions}</select></div>`;
+
+  // 逐级往下：已经选过第 N 级就渲染第 N+1 级的可选项
+  let parent = chain.length ? state.tree.nodes.get(String(chain[0])) : null;
+  let depth = 1;
+  while (parent && Array.isArray(parent.children) && parent.children.length) {
+    const level = depth;            // 必须单独捕获：depth 在循环里会被推进
+    const children = parent.children;
+    const wanted = chain[level] == null ? '' : String(chain[level]);
+    const selected = wanted && children.some((child) => String(child.id) === wanted) ? wanted : '';
+    if (wanted && !selected) state.tree.chain = chain.slice(0, level);
+    const options = children.map((child) =>
+      `<option value="${esc(child.id)}" ${selected === String(child.id) ? 'selected' : ''}>${esc(lvlLabel(child))}</option>`).join('');
+    html += `<div class="lvl" data-depth="${level}"><span>${levelCaption(level + 1)}</span>`
+      + `<select data-cascade="${level}"><option value="">-- ${levelCaption(level + 1)} --</option>${options}</select></div>`;
+    parent = selected ? state.tree.nodes.get(String(selected)) : null;
+    depth += 1;
+  }
+  if (state.tree.chain.length > depth) state.tree.chain = state.tree.chain.slice(0, depth);
+
+  // 当前节点：显示路径 + 勾选按钮 + 该节点可用题量与难度分布
+  const currentId = state.tree.chain.length ? String(state.tree.chain[state.tree.chain.length - 1]) : '';
+  const current = currentId ? state.tree.nodes.get(currentId) : null;
+  if (current) {
+    const on = pickedIndex(current.id) >= 0;
+    const counts = current.difficulty_counts || {};
+    const spread = Object.keys(LEVEL_LABELS)
+      .map((key) => `${LEVEL_LABELS[key]} ${Number(counts[key]) || 0}`).join(' · ');
+    html += `<div class="path"><b>${esc(current.path_text || current.title || '')}</b>`
+      + `<div class="lv">可出 ${Number(current.detail_count) || 0} 题（${esc(spread)}）</div></div>`
+      + `<div class="pick-row"><label class="name"><input type="checkbox" data-pick-current ${on ? 'checked' : ''}`
+      + ` aria-label="选择 ${esc(current.title)}"> <span data-pick-text></span>`
+      + `<small data-pick-avail></small></label></div>`;
+  }
+  host.innerHTML = html;
+
+  host.querySelectorAll('select[data-cascade]').forEach((select) => {
+    select.addEventListener('change', () => {
+      const level = Number(select.dataset.cascade);
+      state.tree.chain = state.tree.chain.slice(0, level).concat(select.value ? [select.value] : []);
+      saveLastChain();
+      renderConcepts();
+    });
+  });
+  const pickBox = host.querySelector('[data-pick-current]');
+  if (pickBox) {
+    pickBox.addEventListener('change', () => toggleConcept(currentId, pickBox.checked));
+  }
+  paintPickRow();
+  renderSearchHits();
+  renderChips();
+}
+
+// 只改文案，不重建 pick-row 的 DOM：重建会把复选框本身换掉，
+// 正在点击的浏览器 / 自动化点击会指向已脱离文档的旧节点，勾选就“点不动”。
+function paintPickRow() {
+  const host = $('conceptCascade');
+  if (!host) return;
+  const pickBox = host.querySelector('[data-pick-current]');
+  if (!pickBox) return;
+  const list = state.tree.chain;
+  const currentId = list.length ? String(list[list.length - 1]) : '';
+  const node = state.tree.nodes.get(currentId);
+  const on = pickedIndex(currentId) >= 0;
+  pickBox.checked = on;
+  const text = host.querySelector('[data-pick-text]');
+  if (text) text.textContent = `${on ? '已加入' : '加入出题'}：${node ? node.title : ''}`;
+  const availBox = host.querySelector('[data-pick-avail]');
+  if (availBox) {
+    const avail = availableFor(currentId, defaultLevel());
+    availBox.innerHTML = `当前难度偏好可出 <b>${avail.count}</b> 题`
+      + (avail.scoped ? `（该难度范围内；这个知识点一共 ${avail.total} 题）` : '');
+  }
+}
+
+function renderCascadeSelection() {
+  // 只刷新勾选状态与文案，不重绘 chips（保住 chips 里正在输入的数字焦点）
+  paintPickRow();
+  renderSearchHits();
+  renderChips();
+}
+
+/* ---------- 知识点搜索（级联不好定位时的兜底） ---------- */
+function searchConceptHits() {
+  const keyword = state.filter.trim();
+  if (!keyword) return [];
+  const hits = state.concepts.filter((item) => {
+    const text = [item.title || item.name, item.path_text, item.chapter, item.grade].filter(Boolean).join(' ');
+    return text.indexOf(keyword) !== -1;
+  });
+  return hits.slice(0, 60);
+}
+
+function renderSearchHits() {
+  const box = $('conceptSearchHits');
+  if (!box) return;
+  const keyword = state.filter.trim();
+  if (!keyword) {
+    box.hidden = true;
+    box.innerHTML = '';
+    return;
+  }
+  const hits = searchConceptHits();
+  box.hidden = false;
+  if (!hits.length) {
+    box.innerHTML = '<div class="empty">没有匹配的知识点，换个关键词</div>';
+    return;
+  }
+  box.innerHTML = '<div class="muted" style="padding:5px 9px">搜到 ' + hits.length + ' 个知识点，点一行直接加入出题</div>'
+    + hits.map((item) => {
+      const on = pickedIndex(item.id) >= 0;
+      const counts = item.difficulty_counts || {};
+      const avail = availableFor(item.id, defaultLevel());
+      return `<div class="hit ${on ? 'on' : ''}" data-hit="${esc(item.id)}">
+        <div class="p">${esc(item.title || item.name)}<small>${esc(item.path_text || '')} · 可出 ${Number(item.detail_count) || 0} 题`
+        + `（当前难度 ${avail.count}）· ${Object.keys(LEVEL_LABELS).map((k) => LEVEL_LABELS[k] + (Number(counts[k]) || 0)).join(' ')}</small></div>
+        <button type="button" class="chip-del" data-hit-remove="${esc(item.id)}" ${on ? '' : 'hidden'}>移除</button>
+        <button type="button" class="chip-move" data-hit-add="${esc(item.id)}" ${on ? 'hidden' : ''}>加入</button>
+      </div>`;
+    }).join('');
+  box.querySelectorAll('[data-hit-add]').forEach((button) => {
+    button.addEventListener('click', () => toggleConcept(button.dataset.hitAdd, true));
+  });
+  box.querySelectorAll('[data-hit-remove]').forEach((button) => {
+    button.addEventListener('click', () => toggleConcept(button.dataset.hitRemove, false));
+  });
+}
+
+function renderChips() {
+  // 已选知识点纵向 chips：每行 = 出几道题 + 难度（选难度后立即显示该难度下还有多少题）
+  if (!state.picked.length) {
+    $('conceptChips').innerHTML = '<div class="muted">在上面大纲里逐级选到知识点，点「加入出题」；加入后在这里填每个知识点出几道题、用哪个难度。</div>';
+  } else {
+    $('conceptChips').innerHTML = '<div class="head"><span>已选知识点</span><span class="muted">数字 = 这个知识点出几道题</span></div>'
+      + state.picked.map((item, index) => {
+        const info = conceptById(item.id);
+        const avail = availableFor(item.id, item.level);
+        const warn = avail.count < item.count;
+        return `<div class="chip-row" data-id="${esc(item.id)}">
+          <span class="name">${esc(item.name || item.id)}<small>${esc(info ? (info.path_text || info.chapter || info.grade || '') : '')}</small></span>
+          <label class="chip-count">出 <input type="number" min="1" max="30" value="${item.count}" data-count aria-label="${esc(item.name)} 出几道题"> 题</label>
+          <label class="chip-level">难度 <select data-level aria-label="${esc(item.name)} 的难度">${levelOptions(item.level)}</select></label>
+          <span class="chip-avail ${warn ? 'warn' : ''}" data-avail>`
+            + `${avail.scoped ? '该难度' : '题库'}共 <b>${avail.count}</b> 题${warn ? '（不够 ' + item.count + ' 道）' : ''}</span>
+          <button class="chip-move" type="button" data-up="${index}" title="上移" ${index === 0 ? 'disabled' : ''}>↑</button>
+          <button class="chip-move" type="button" data-down="${index}" title="下移" ${index === state.picked.length - 1 ? 'disabled' : ''}>↓</button>
+          <button class="chip-del" type="button" data-remove aria-label="移除 ${esc(item.name)}">移除</button>
+        </div>`;
+      }).join('');
+    $('conceptChips').querySelectorAll('.chip-row').forEach((row) => {
+      const id = row.dataset.id;
+      const count = row.querySelector('[data-count]');
+      count.addEventListener('input', () => {
+        setConceptCount(id, count.value);
+        const entry = state.picked[pickedIndex(id)];
+        const avail = availableFor(id, entry ? entry.level : 'any');
+        const box = row.querySelector('[data-avail]');
+        if (box && entry) {
+          const warn = avail.count < entry.count;
+          box.className = 'chip-avail' + (warn ? ' warn' : '');
+          box.innerHTML = `${avail.scoped ? '该难度' : '题库'}共 <b>${avail.count}</b> 题${warn ? '（不够 ' + entry.count + ' 道）' : ''}`;
+        }
+      });
+      // 换难度立刻重算「这个难度下题库还有多少道题」
+      const level = row.querySelector('[data-level]');
+      level.addEventListener('change', () => {
+        const entry = state.picked[pickedIndex(id)];
+        if (!entry) return;
+        entry.level = level.value;
+        const avail = availableFor(id, entry.level);
+        const box = row.querySelector('[data-avail]');
+        const warn = avail.count < entry.count;
+        if (box) {
+          box.className = 'chip-avail' + (warn ? ' warn' : '');
+          box.innerHTML = `${avail.scoped ? '该难度' : '题库'}共 <b>${avail.count}</b> 题${warn ? '（不够 ' + entry.count + ' 道）' : ''}`;
+        }
+        renderCascadeSelection();
+      });
+      row.querySelector('[data-remove]').addEventListener('click', () => toggleConcept(id, false));
+      const up = row.querySelector('[data-up]');
+      const down = row.querySelector('[data-down]');
+      if (up) up.addEventListener('click', () => moveConcept(Number(up.dataset.up), -1));
+      if (down) down.addEventListener('click', () => moveConcept(Number(down.dataset.down), 1));
+    });
+  }
+  updateSummary();
+}
+
+function buildPayload(withQuestions) {
+  const option = $('studentSelect').selectedOptions[0] || {};
+  const payload = {
+    student_id: Number($('studentSelect').value || 0),
+    student_name: String(option.textContent || '').replace(/（.*?）$/, '').trim(),
+    assign_date: $('assignDate').value,
+    title: $('titleInput').value.trim(),
+    estimated_minutes: Number($('estimateInput').value || 0),
+    outline: state.outline,
+    concepts: state.picked.map((item) => ({id: item.id, name: item.name, count: item.count, level: item.level})),
+    // 抽题过滤：不出这个学生出过的题 / 不高于学生年级（后端 selection_filters 口径）
+    skip_history: Boolean($('skipHistory') && $('skipHistory').checked),
+    history_days: Math.max(0, Number($('historyDays') && $('historyDays').value || 0)),
+    grade_ceiling: Boolean($('gradeCeiling') && $('gradeCeiling').checked)
+  };
+  if (withQuestions) payload.question_ids = remainQuestions().map((item) => item.question_id);
+  return payload;
+}
+
+function remainQuestions() {
+  const items = (state.preview && state.preview.items) || [];
+  return items.filter((item) => !state.removed.has(Number(item.question_id)));
+}
+
+async function previewHomework() {
+  if (!state.picked.length) {
+    setCreateStatus('请至少勾选一个知识点', true);
+    return;
+  }
+  const button = $('createBtn');
+  button.disabled = true;
+  setCreateStatus('正在抽题…');
+  try {
+    const data = await api('/api/written/preview', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(buildPayload(false))
+    });
+    state.preview = data;
+    state.removed = new Set();
+    state.shortageDismissed = false;
+    $('stepPick').style.display = 'none';
+    $('stepPreview').classList.add('on');
+    setCreateStatus('');
+    renderPreview();
+  } catch (error) {
+    setCreateStatus(error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function renderPreview() {
+  const all = (state.preview && state.preview.items) || [];
+  const remain = remainQuestions();
+  const filters = (state.preview && state.preview.filters) || {};
+  const filterNotes = [];
+  if (filters.skipped_grade) {
+    const note = filters.progress_label
+      ? `按学习进度（${filters.progress_label} 之前）跳过 ${filters.skipped_grade} 道`
+      : `按年级上限跳过 ${filters.skipped_grade} 道`;
+    filterNotes.push(note);
+  }
+  if (filters.skipped_history) filterNotes.push(`跳过这个学生出过的 ${filters.skipped_history} 道`);
+  $('pvSummary').textContent = `抽到 ${all.length} 题，保留 ${remain.length} 题`
+    + (state.removed.size ? `，已删 ${state.removed.size} 题` : '')
+    + (filterNotes.length ? `（${filterNotes.join('，')}）` : '');
+  renderShortages();
+
+  if (!remain.length) {
+    $('pvList').innerHTML = '<div class="pv-empty">题目都删光了，点「恢复全部」重新挑一遍。</div>';
+  } else {
+    $('pvList').innerHTML = remain.map((item, index) => `
+      <div class="pv-item" data-qid="${item.question_id}">
+        <div>
+          <div class="pv-meta">
+            <span class="qtag">第 ${index + 1} 题</span>
+            <span>${esc(item.concept_name || '')}</span>
+            <span class="tag">${esc(TYPE_LABELS[item.type] || item.type || '')}</span>
+            <span class="tag">${esc(item.difficulty_name || '')}</span>
+            <span>答题区 ${Number(item.box_height_cm || 0).toFixed(1)}cm</span>
+          </div>
+          <div class="stem" data-stem></div>
+          ${item.answer_brief ? '<div class="pv-brief"><span class="lab">答案</span><div data-brief></div></div>' : ''}
+        </div>
+        <div class="pv-tools">
+          <button class="pv-swap" type="button" data-swap="${item.question_id}" title="从题库里换一道题（位置不变）">换题</button>
+          <button class="pv-del" type="button" data-del="${item.question_id}">删掉</button>
+        </div>
+      </div>`).join('');
+  }
+
+  remain.forEach((item) => {
+    const node = $('pvList').querySelector(`.pv-item[data-qid="${item.question_id}"]`);
+    if (!node) return;
+    const stem = node.querySelector('[data-stem]');
+    renderQuestion(stem, item);
+    const brief = node.querySelector('[data-brief]');
+    if (brief) renderRich(brief, item.answer_brief);
+  });
+
+  $('pvList').querySelectorAll('[data-del]').forEach((button) => {
+    button.addEventListener('click', () => {
+      state.removed.add(Number(button.dataset.del));
+      $('pvStatus').textContent = '';
+      $('pvStatus').className = 'status';
+      renderPreview();
+    });
+  });
+
+  // 换题：和「编辑作业」的换题弹窗同一套题库筛选，选中后原位替换（不重抽、不删题）
+  $('pvList').querySelectorAll('[data-swap]').forEach((button) => {
+    button.addEventListener('click', () => openPick('preview', Number(button.dataset.swap)));
+  });
+
+  const createBtn = $('pvCreate');
+  createBtn.disabled = !remain.length;
+  createBtn.textContent = `生成作业（${remain.length} 题）`;
+}
+
+/* 缺题提示：某个知识点题库里的题不够填「出 N 题」时，只说一句就够了。
+   它是提示不是错误——老师会自己删题、换题，题库里某点题少本来就可能。
+   点「知道了」后本次出题不再显示；重新预览（换条件再抽）才重新提示。 */
+function renderShortages() {
+  const shortages = (state.preview && state.preview.shortages) || [];
+  const box = $('pvShortage');
+  if (!box) return;
+  if (!shortages.length || state.shortageDismissed) {
+    box.hidden = true;
+    $('pvShortageText').textContent = '';
+    return;
+  }
+  const head = shortages.length === 1
+    ? `${shortages[0].message}。缺的这几道不用管，直接生成就行。`
+    : `${shortages.length} 个知识点题库里的题不够，已按现有的题出，缺的这几道不用管：`
+      + shortages.map((item) => `${item.concept_name || item.concept_id}（要 ${item.want} 道、有 ${item.available} 道）`).join('；');
+  $('pvShortageText').textContent = head;
+  box.hidden = false;
+}
+
+function replacePreviewQuestion(oldQid, item) {
+  const items = (state.preview && state.preview.items) || [];
+  const index = items.findIndex((entry) => Number(entry.question_id) === Number(oldQid));
+  if (index < 0) return false;
+  if (items.some((entry) => Number(entry.question_id) === Number(item.question_id))) {
+    setPvStatus('这道题已经在预览里了，换一道', true);
+    return false;
+  }
+  const concept = items[index];
+  items[index] = {
+    ...item,
+    order: concept.order,
+    // 换来的题不一定还挂同一个知识点：优先用它自己抽题时的知识点名，没有就留原知识点
+    concept_id: concept.concept_id || '',
+    concept_name: concept.concept_name || ''
+  };
+  state.removed.delete(Number(oldQid));
+  setPvStatus(`已把「${concept.concept_name || '第 ' + (index + 1) + ' 题'}」换成 #${item.question_id}`, false);
+  renderPreview();
+  return true;
+}
+
+async function confirmCreate() {
+  const ids = remainQuestions().map((item) => item.question_id);
+  if (!ids.length) return;
+  const button = $('pvCreate');
+  button.disabled = true;
+  setPvStatus('正在排版 PDF 并定位答题区，约 10-30 秒…');
+  try {
+    const result = await api('/api/written/homeworks', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(buildPayload(true))
+    });
+    setPvStatus(`已生成 ${result.question_count} 题`);
+    $('createDialog').close();
+    state.picked = [];
+    resetCreateView();
+    await loadList();
+    openDetail(result.id);
+  } catch (error) {
+    setPvStatus(error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+/* ---------- 换题 / 加题：题库筛选 + QuestionRender（与备课台同源） ---------- */
+function openPick(mode, number) {
+  // mode: 'replace' / 'add'（编辑作业，需要已打开的作业） / 'preview'（新建预览步，还没生成作业）
+  if (mode !== 'preview' && !state.detail) return;
+  if (mode === 'preview' && !state.preview) return;
+  state.pick.touchedConcept = false;
+  state.pick.touchedDifficulty = false;
+  state.pick.mode = mode;
+  state.pick.number = number;
+  state.pick.items = [];
+  state.pick.page = 1;
+  state.pick.totalPages = 1;
+  state.pick.seq = 0;
+  state.pick.relaxed = [];
+  const seeding = pickSeedConcept(mode, number);
+  if (mode === 'preview') {
+    const items = (state.preview && state.preview.items) || [];
+    const index = items.findIndex((entry) => Number(entry.question_id) === Number(number));
+    $('pickTitle').textContent = `换题 · 预览第 ${index + 1} 题`;
+    $('pickHint').textContent = '点一道题即可替换预览里的这一题，位置不变';
+  } else {
+    $('pickTitle').textContent = mode === 'replace' ? `换题 · 第 ${number} 题` : '加题到作业';
+    $('pickHint').textContent = mode === 'replace' ? '点一道题即可替换，题号与位置不变' : '点一道题即加在作业末尾（可多次加）';
+  }
+  $('pickStatus').textContent = '';
+  $('pickStatus').className = 'status';
+  $('pickResults').innerHTML = '<div class="pick-empty">搜题中…</div>';
+  $('pickSummary').textContent = '';
+  $('pickMore').hidden = true;
+  // 换题默认落在「这道题所属的知识点 + 同样难度」，老师也可以逐级改成别的知识点或全部题库
+  $('pickQ').value = '';
+  state.pick.outline = mode === 'preview' ? state.outline : String((state.detail && state.detail.outline) || 'k12');
+  state.pick.chain = [];
+  state.pick.seedId = seeding.conceptId || '';
+  $('pickDifficulty').value = seeding.level || '';
+  $('pickDialog').showModal();
+  preparePickCascade();
+}
+
+async function preparePickCascade() {
+  $('pickCascade').innerHTML = '<div class="muted" style="font-size:11px">加载大纲…</div>';
+  try {
+    const tree = await ensurePickTree(state.pick.outline);
+    // 换题的那道题挂在哪个小节，就把级联链预选到那一节
+    state.pick.chain = state.pick.seedId ? ancestorPath(tree, state.pick.seedId) : [];
+  } catch (error) {
+    $('pickCascade').innerHTML = '<div class="muted" style="font-size:11px">大纲加载失败：' + esc(error.message) + '</div>';
+    searchPick(false);
+    return;
+  }
+  renderPickCascade();
+  searchPick(false);
+}
+
+function pickSeedConcept(mode, number) {
+  if (mode === 'preview') {
+    const items = (state.preview && state.preview.items) || [];
+    const item = items.find((entry) => Number(entry.question_id) === Number(number));
+    if (!item) return {conceptId: '', level: ''};
+    // 预览条目存的是抽题时用的知识点 id；难度用题目自身的档位
+    return {conceptId: String(item.concept_id || ''), level: String(item.difficulty || '')};
+  }
+  const questions = (state.detail && state.detail.questions) || [];
+  const item = questions.find((entry) => Number(entry.number) === Number(number));
+  return {conceptId: '', level: item ? String(item.difficulty || '') : ''};
+}
+
+/* ---------- 换题的知识点范围：和新建作业同一套「第 N 级」逐级下拉 ---------- */
+function cacheTree(outline, roots) {
+  const nodes = new Map();
+  const parentOf = new Map();
+  const walk = (list, parentId) => {
+    (list || []).forEach((node) => {
+      if (!node || !node.id) return;
+      const id = String(node.id);
+      nodes.set(id, node);
+      if (parentId) parentOf.set(id, parentId);
+      walk(node.children, id);
+    });
+  };
+  walk(roots, null);
+  state.treeCache[outline] = {roots: roots || [], nodes, parentOf};
+  return state.treeCache[outline];
+}
+
+function ensurePickTree(outline) {
+  if (state.treeCache[outline]) return Promise.resolve(state.treeCache[outline]);
+  return api('/api/written/concept-tree?outline=' + encodeURIComponent(outline))
+    .then((data) => cacheTree(outline, data.tree || []));
+}
+
+function ancestorPath(tree, nodeId) {
+  // 节点本身可能不是末级（学科网父节点也能选）或被删掉：能对上多少级就选多少级
+  const chain = [];
+  let current = String(nodeId || '');
+  const seen = new Set();
+  while (current && tree.nodes.has(current) && !seen.has(current)) {
+    seen.add(current);
+    chain.unshift(current);
+    current = tree.parentOf.get(current) || '';
+  }
+  return chain.length ? chain : [];
+}
+
+function currentPickConcept() {
+  return state.pick.chain.length ? String(state.pick.chain[state.pick.chain.length - 1]) : '';
+}
+
+function renderPickCascade() {
+  const host = $('pickCascade');
+  const tree = state.treeCache[state.pick.outline];
+  if (!host || !tree) return;
+  if (!tree.roots.length) {
+    host.innerHTML = '<div class="muted" style="font-size:11px">这套大纲没有可出题的知识点</div>';
+    paintPickPath();
+    return;
+  }
+  const chain = state.pick.chain;
+  const firstLabel = state.pick.outline === 'legacy' ? '大纲体系' : '年级';
+  let html = `<div class="lvl"><span>第 1 级 · ${firstLabel}</span><select data-pick-lvl="0"><option value="">-- 全部题库 --</option>`
+    + tree.roots.map((node) => `<option value="${esc(node.id)}" ${String(chain[0] || '') === String(node.id) ? 'selected' : ''}>${esc(lvlLabel(node))}</option>`).join('')
+    + '</select></div>';
+  let parent = chain.length ? tree.nodes.get(String(chain[0])) : null;
+  let depth = 1;
+  while (parent && Array.isArray(parent.children) && parent.children.length) {
+    const level = depth;                    // 必须单独捕获：depth 会在循环里推进
+    const children = parent.children;
+    const wanted = chain[level] == null ? '' : String(chain[level]);
+    const selected = wanted && children.some((child) => String(child.id) === wanted) ? wanted : '';
+    if (wanted && !selected) state.pick.chain = chain.slice(0, level);
+    html += `<div class="lvl"><span>${levelCaption(level + 1)}</span><select data-pick-lvl="${level}"><option value="">-- ${levelCaption(level + 1)} --</option>`
+      + children.map((child) => `<option value="${esc(child.id)}" ${selected === String(child.id) ? 'selected' : ''}>${esc(lvlLabel(child))}</option>`).join('')
+      + '</select></div>';
+    parent = selected ? tree.nodes.get(String(selected)) : null;
+    depth += 1;
+  }
+  if (state.pick.chain.length > depth) state.pick.chain = state.pick.chain.slice(0, depth);
+  host.innerHTML = html;
+  host.querySelectorAll('select[data-pick-lvl]').forEach((select) => {
+    select.addEventListener('change', () => {
+      const level = Number(select.dataset.pickLvl);
+      // 老师自己动过级联：之后的「放宽」不能再动他选的层级，旧的「已放宽」提示也要撤掉
+      state.pick.touchedConcept = true;
+      state.pick.relaxed = [];
+      state.pick.chain = state.pick.chain.slice(0, level).concat(select.value ? [select.value] : []);
+      renderPickCascade();
+      searchPick(false);
+    });
+  });
+  paintPickPath();
+}
+
+function paintPickPath() {
+  const target = $('pickPath');
+  if (!target) return;
+  const tree = state.treeCache[state.pick.outline];
+  const node = tree && currentPickConcept() ? tree.nodes.get(currentPickConcept()) : null;
+  if (!node) {
+    target.innerHTML = '未选知识点 = <b>全部题库</b>';
+    return;
+  }
+  const counts = node.difficulty_counts || {};
+  const spread = Object.keys(LEVEL_LABELS).map((key) => LEVEL_LABELS[key] + ' ' + (Number(counts[key]) || 0)).join(' · ');
+  target.innerHTML = `<b>${esc(node.path_text || node.title || '')}</b>`
+    + `<div class="muted">可出 ${Number(node.detail_count) || 0} 题（${esc(spread)}）</div>`;
+}
+
+function descendantConceptIds(nodeId) {
+  // K12 大纲的年级 / 章只是导航层，真实题目标签只挂在知识点上；
+  // 选中它们时必须展开成其下全部知识点，否则 `k12_node_ids=年级` 永远筛不到题。
+  const tree = state.treeCache[state.pick.outline];
+  const node = tree && nodeId ? tree.nodes.get(String(nodeId)) : null;
+  if (!node) return [];
+  const ids = [];
+  const walk = (item) => {
+    if (!item || !item.id) return;
+    if (item.selectable !== false) ids.push(String(item.id));
+    (item.children || []).forEach(walk);
+  };
+  walk(node);
+  return ids;
+}
+
+function buildPickParams(page) {
+  const params = new URLSearchParams();
+  const kp = currentPickConcept();
+  if (kp) {
+    if (state.pick.outline === 'legacy') {
+      // 学科网父节点本身能筛题（父含下级），直接传
+      params.set('knowledge_ids', kp);
+      params.set('knowledge_match', 'any');
+    } else {
+      const leaves = descendantConceptIds(kp);
+      if (leaves.length) {
+        params.set('k12_node_ids', leaves.join(','));
+      }
+    }
+  }
+  const q = $('pickQ').value.trim();
+  if (q) params.set('q', q);
+  const type = $('pickType').value;
+  if (type) params.set('question_type', type);
+  const difficulty = $('pickDifficulty').value;
+  if (difficulty) params.set('difficulty', difficulty);
+  params.set('page', String(page));
+  params.set('page_size', $('pickPageSize').value);
+  params.set('sort', 'desc');
+  params.set('favorites_first', 'true');
+  return params;
+}
+
+async function searchPick(more) {
+  const seq = ++state.pick.seq;
+  const page = more ? state.pick.page + 1 : 1;
+  if (!more) {
+    state.pick.items = [];
+    $('pickResults').innerHTML = '<div class="pick-empty">搜题中…</div>';
+  }
+  try {
+    const data = await api('/api/questions?' + buildPickParams(page).toString());
+    if (seq !== state.pick.seq) return;
+    state.pick.page = page;
+    state.pick.totalPages = Math.max(1, Number(data.total_pages) || 1);
+    const incoming = Array.isArray(data.items) ? data.items : [];
+    state.pick.items = more ? state.pick.items.concat(incoming) : incoming;
+    if (!more && !usablePickCount()) {
+      // 换题默认按「这道题的知识点 + 同难度」搜；那个组合常常只剩预览里已经有的一道，
+      // 于是逐级放宽（先放开难度、再放开知识点），别让老师看到一个空的候选框。
+      // 只放宽「程序自己预填的」条件：老师手动改过的难度 / 知识点必须尊重，
+      // 否则他会看到自己刚选的大纲被悄悄清空。
+      if ($('pickDifficulty').value && !state.pick.touchedDifficulty) {
+        state.pick.autoTightening = true;
+        $('pickDifficulty').value = '';
+        state.pick.autoTightening = false;
+        state.pick.relaxed.push('难度');
+        searchPick(false);
+        return;
+      }
+      if (currentPickConcept() && !state.pick.touchedConcept) {
+        state.pick.chain = [];
+        state.pick.relaxed.push('知识点');
+        renderPickCascade();
+        searchPick(false);
+        return;
+      }
+    }
+    renderPickResults(Number(data.total) || 0);
+  } catch (error) {
+    if (seq !== state.pick.seq) return;
+    $('pickResults').innerHTML = '<div class="pick-empty">' + esc(error.message) + '</div>';
+    $('pickSummary').textContent = '';
+  }
+}
+
+function usablePickCount() {
+  const existing = state.pick.mode === 'preview'
+    ? new Set(((state.preview && state.preview.items) || []).map((q) => Number(q.question_id)))
+    : new Set(((state.detail && state.detail.questions) || []).map((q) => Number(q.question_id)));
+  return state.pick.items.filter((item) => !existing.has(Number(item.id))).length;
+}
+
+function renderPickResults(total) {
+  // 已在作业里 / 已在预览里的题不再列出来（换题时旧题本身可以留着，点了会提示）
+  const existing = state.pick.mode === 'preview'
+    ? new Set(((state.preview && state.preview.items) || []).map((q) => Number(q.question_id)))
+    : new Set((state.detail.questions || []).map((q) => Number(q.question_id)));
+  const usable = state.pick.items.filter((item) => !existing.has(Number(item.id)));
+  const relaxedNote = (state.pick.relaxed || []).length
+    ? ` · 已放宽：${state.pick.relaxed.join('、')}`
+    : '';
+  $('pickSummary').textContent = total ? `题库共 ${total} 道 · 已加载 ${state.pick.items.length} 道 · 可换/可加 ${usable.length} 道${relaxedNote}` : '';
+  $('pickMore').hidden = state.pick.page >= state.pick.totalPages;
+  if (!usable.length) {
+    $('pickResults').innerHTML = '<div class="pick-empty">没有可选题（可能都已经在作业里了），换个筛选条件或点「加载更多」。</div>';
+    return;
+  }
+  $('pickResults').innerHTML = usable.map((item) => `
+    <button class="pick-item" type="button" data-qid="${Number(item.id)}">
+      <div class="meta">#${Number(item.id)} · ${esc(item.question_type || '')} · ${esc(item.difficulty || '')} · ${esc(item.source || '')}</div>
+      <div class="stem" data-stem></div>
+    </button>`).join('');
+  $('pickResults').querySelectorAll('.pick-item').forEach((button) => {
+    const id = Number(button.dataset.qid);
+    const item = state.pick.items.find((entry) => Number(entry.id) === id);
+    renderQuestion(button.querySelector('[data-stem]'), item || {content: ''});
+    button.addEventListener('click', () => applyPick(id));
+  });
+}
+
+async function applyPick(newId) {
+  // 预览步换题：只改内存里的预览列表，不碰题库、不排 PDF（点「生成作业」才落库）
+  if (state.pick.mode === 'preview') {
+    const oldQid = state.pick.number;
+    try {
+      const item = await api('/api/written/preview/question?question_id=' + encodeURIComponent(newId));
+      if (replacePreviewQuestion(oldQid, item)) $('pickDialog').close();
+    } catch (error) {
+      $('pickStatus').textContent = error.message;
+      $('pickStatus').className = 'status err';
+    }
+    return;
+  }
+  const data = state.detail;
+  if (!data) return;
+  // 先关弹窗再排版：PDF 重排要 10-30 秒，别让弹窗一直挡着页面
+  $('pickDialog').close();
+  $('detailStatus').textContent = '正在重新排版 PDF 与答题区…';
+  document.querySelectorAll('#pickResults .pick-item').forEach((b) => { b.disabled = true; });
+  try {
+    let result;
+    if (state.pick.mode === 'replace') {
+      result = await api('/api/written/homeworks/' + data.id + '/questions/replace', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({number: state.pick.number, new_question_id: newId})
+      });
+    } else {
+      result = await api('/api/written/homeworks/' + data.id + '/questions/add', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({question_ids: [newId], after: (data.questions || []).length})
+      });
+    }
+    await loadList();
+    await openDetail(data.id);
+    const notice = state.pick.mode === 'replace'
+      ? `已换掉第 ${state.pick.number} 题，共 ${result.question_count} 题 · ${result.page_count} 页，PDF 已重排`
+      : `已加 1 题，共 ${result.question_count} 题 · ${result.page_count} 页，PDF 已重排`;
+    $('detailStatus').textContent = notice;
+  } catch (error) {
+    $('detailStatus').textContent = error.message;
+    $('pickStatus').textContent = error.message;
+    $('pickStatus').className = 'status err';
+    document.querySelectorAll('#pickResults .pick-item').forEach((b) => { b.disabled = false; });
+  }
+}
+
+function setPvStatus(text, isError) {
+  $('pvStatus').textContent = text;
+  $('pvStatus').className = 'status ' + (isError ? 'err' : 'ok');
+}
+
+function setCreateStatus(text, isError) {
+  $('createStatus').textContent = text;
+  $('createStatus').className = 'status ' + (isError ? 'err' : 'ok');
+}
+
+$('newBtn').addEventListener('click', openCreate);
+$('closeDialog').addEventListener('click', () => $('createDialog').close());
+$('pickClose').addEventListener('click', () => $('pickDialog').close());
+$('refreshBtn').addEventListener('click', () => { loadList(); if (state.detail) openDetail(state.detail.id); });
+$('createBtn').addEventListener('click', previewHomework);
+$('pvCreate').addEventListener('click', confirmCreate);
+$('pvReset').addEventListener('click', () => {
+  state.removed = new Set();
+  setPvStatus('');
+  renderPreview();
+});
+// 缺题只是提示：点「知道了」本次出题就不再显示
+$('pvShortageClose').addEventListener('click', () => {
+  state.shortageDismissed = true;
+  renderShortages();
+});
+$('pvBack').addEventListener('click', () => {
+  $('stepPreview').classList.remove('on');
+  $('stepPick').style.display = '';
+});
+// 搜索只重画搜索结果区，不重绘级联（否则正在选的层级会被清空）
+$('conceptSearch').addEventListener('input', (event) => {
+  state.filter = event.target.value;
+  renderSearchHits();
+});
+$('conceptSearch').addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') { state.filter = $('conceptSearch').value; renderSearchHits(); }
+});
+$('conceptSearchBtn').addEventListener('click', () => {
+  state.filter = $('conceptSearch').value;
+  renderSearchHits();
+});
+$('globalLevel').innerHTML = levelOptions('max:level_3');
+$('globalLevel').addEventListener('change', () => {
+  // 改默认难度：已选行一起跟着变（老师随后还能逐行改），并立即刷新每行可用题量
+  state.picked.forEach((item) => { item.level = defaultLevel(); });
+  renderConcepts();
+});
+$('defaultCount').addEventListener('change', () => {
+  // 只影响之后勾选的知识点，不覆盖已填的每行数字
+});
+document.querySelectorAll('#conceptTabs button').forEach((button) => {
+  button.addEventListener('click', () => switchOutline(button.dataset.outline));
+});
+$('pickSearch').addEventListener('click', () => searchPick(false));
+$('pickMore').addEventListener('click', () => searchPick(true));
+$('pickQ').addEventListener('keydown', (event) => { if (event.key === 'Enter') searchPick(false); });
+$('pickType').addEventListener('change', () => searchPick(false));
+$('pickDifficulty').addEventListener('change', () => {
+  // 手动改难度也算「老师的选择」，不再被自动放宽覆盖
+  if (!state.pick.autoTightening) {
+    state.pick.touchedDifficulty = true;
+    state.pick.relaxed = [];
+  }
+  searchPick(false);
+});
+
+
+/* ==========================================================================
+   选填批改（第二个选项卡）
+   2026-11-26 老师要求：模块七拆成「出题与批改」「选填批改」两个选项卡。
+   选填批改 = 原来 /homework-admin 的一模 / 每日选填图片批改（AI 对照教师答案卡
+   判 18 行答题卡），并且把出题也搬进来：按知识点出 18 题（9 选择 + 9 填空），
+   生成「每日选填」题包 + 通用答题卡，学生拍照上传后 AI 自动批改。
+   ========================================================================== */
+const SAFE_TEXT = '正在批改…';
+const SEL_STATUS = {queued: '排队', validating: '校验中', grading: '批改中', completed: '已完成', failed: '失败', reopened: '已重开'};
+const SEL_GRADING = new Set(['queued', 'validating', 'grading']);
+const SEL_VERDICT = {correct: '正确', wrong: '错误', unreadable: '待确认', ignored: '忽略'};
+const selState = {
+  loaded: false, districts: [], items: [], currentId: 0, detail: null, timer: 0,
+  listRequest: 0, detailRequest: 0, deleting: new Set(),
+  concepts: [], picked: new Set(), filter: '', lastPack: null, wiring: false
+};
+
+function selSetStatus(text, isError) {
+  const node = $('selCreateStatus');
+  if (!node) return;
+  node.textContent = text || '';
+  node.className = 'status ' + (isError ? 'err' : (text ? 'ok' : ''));
+}
+
+/* ---------- 选项卡切换 ---------- */
+function activateTab(name, options) {
+  const isSel = name === 'selection';
+  $('tabBtnMixed').classList.toggle('on', !isSel);
+  $('tabBtnSelection').classList.toggle('on', isSel);
+  $('tabBtnMixed').setAttribute('aria-selected', String(!isSel));
+  $('tabBtnSelection').setAttribute('aria-selected', String(isSel));
+  $('tabMixed').hidden = isSel;
+  $('tabSelection').hidden = !isSel;
+  if (isSel) {
+    if (!selState.loaded) selInit();
+    else selLoadList(true);
+    selStartTimer();
+    // 切回来时按当前视口重新收紧高度（隐藏期间算出来的 top 是 0）
+    window.requestAnimationFrame(selFitWorkspace);
+  } else {
+    selStopTimer();
+  }
+  if (!(options && options.silent)) {
+    try { localStorage.setItem('written-homework-tab', name); } catch (error) { /* 隐私模式忽略 */ }
+  }
+}
+
+function selStartTimer() {
+  selStopTimer();
+  selState.timer = setInterval(() => {
+    if ($('tabSelection').hidden) return;
+    const status = selState.detail && selState.detail.status;
+    if (selState.currentId && SEL_GRADING.has(status)) {
+      selOpenSubmission(selState.currentId, true);
+    } else {
+      selLoadList(true);
+    }
+  }, 6000);
+}
+
+function selStopTimer() {
+  if (selState.timer) { clearInterval(selState.timer); selState.timer = 0; }
+}
+
+async function selInit() {
+  if (selState.loaded) return;
+  selState.loaded = true;
+  try {
+    const data = await api('/api/homework/config');
+    selState.districts = data.districts || [];
+    $('selDistrict').innerHTML = '<option value="">全部区 / 全部作业</option>' +
+      selState.districts.map((d) => `<option value="${esc(d.slug)}">${esc(d.name)}一模 · ${d.question_count} 题</option>`).join('');
+  } catch (error) {
+    $('selListStatus').textContent = '初始化失败：' + error.message;
+    return;
+  }
+  await selLoadList();
+}
+
+function selItemTitle(item) {
+  let title = String(item.district_name || '');
+  const name = String(item.student_name || '');
+  if (String(item.district_slug || '').startsWith('hw:') && name && title.startsWith(name + '的')) {
+    title = title.slice(name.length + 1);
+  }
+  return title;
+}
+
+async function selLoadList(silent) {
+  const request = ++selState.listRequest;
+  if (!silent) $('selList').innerHTML = '<div class="empty">加载中…</div>';
+  const params = new URLSearchParams();
+  if ($('selDistrict').value) params.set('district', $('selDistrict').value);
+  if ($('selStatus').value) params.set('status', $('selStatus').value);
+  try {
+    const data = await api('/api/homework/submissions?' + params.toString());
+    if (request !== selState.listRequest) return;
+    selState.items = data.items || [];
+    const todayCount = selState.items.filter((item) => item.uploaded_today).length;
+    $('selListStatus').textContent = selState.items.length
+      ? `共 ${selState.items.length} 条${todayCount ? ` · 今日 ${todayCount} 条` : ''}`
+      : '';
+    selRenderList();
+  } catch (error) {
+    if (request !== selState.listRequest) return;
+    if (!silent) $('selList').innerHTML = '<div class="empty">' + esc(error.message) + '</div>';
+    $('selListStatus').textContent = '加载失败：' + error.message;
+  }
+}
+
+/* 选填提交的时间：后端给的是北京时间（created_at_local）。
+   今天传的显示「今日 HH:MM」，更早的显示「MM-DD HH:MM」；老数据没有本地时间时退回 UTC。 */
+function selItemTime(item) {
+  const local = String((item && item.created_at_local) || '');
+  if (local.length >= 16) {
+    const clock = local.slice(11, 16);
+    if (item.uploaded_today) return '今日 ' + clock;
+    return local.slice(5, 10) + ' ' + clock;
+  }
+  return String((item && item.created_at) || '').replace('T', ' ').slice(0, 16);
+}
+
+function selItemHtml(item) {
+  const done = item.status === 'completed';
+  const score = done
+    ? `${item.correct_count} 对 / ${item.wrong_count} 错 / ${item.total_count} 题`
+    : (item.error_message || SAFE_TEXT);
+  return `<div class="sel-item${item.id === selState.currentId ? ' active' : ''}" data-id="${item.id}">
+      <b>${esc(item.student_name || '')} · ${esc(selItemTitle(item))}</b>
+      <span>${esc(score)} · ${esc(selItemTime(item))} <span class="sel-pill ${esc(item.status)}">${esc(SEL_STATUS[item.status] || item.status || '')}</span></span>
+    </div>`;
+}
+
+function selRenderList() {
+  const items = selState.items;
+  $('selCount').textContent = items.length ? items.length + ' 条' : '';
+  if (!items.length) {
+    $('selList').innerHTML = '<div class="empty">还没有选填提交。学生上传答题卡后会自动出现在这里。</div>';
+    return;
+  }
+  // 今日已上传置顶（2026-12-01 老师要求）：和「出题与批改」左栏同一套口径，
+  // 今天上传的答题卡排最前，段头直接写出是谁（同一个学生今天传两份也只算一个人）。
+  const todayItems = items.filter((item) => item.uploaded_today);
+  const otherItems = items.filter((item) => !item.uploaded_today);
+  const latest = todayItems.reduce((best, item) => {
+    const clock = String(item.today_uploaded_at || '');
+    return clock > best ? clock : best;
+  }, '');
+  const names = [...new Set(todayItems.map((item) => String(item.student_name || '')).filter(Boolean))];
+  const todayHead = `
+      <div class="list-section today sel-today-head" title="今天上传的选填答题卡，按上传时间倒序置顶">
+        <div class="sel-today-line"><b>今日已上传 ${todayItems.length} 份 · ${names.length} 人</b>${latest ? `<span class="list-section-meta">最近 ${esc(latest)}</span>` : ''}</div>
+        ${names.length ? `<div class="sel-today-names">${esc(names.join('、'))}</div>` : ''}
+      </div>`;
+  const todayBody = todayItems.length
+    ? todayItems.map(selItemHtml).join('')
+    : '<div class="list-empty-today">今天还没有人上传选填答题卡。</div>';
+  const otherHead = otherItems.length
+    ? `<div class="list-section other">其他提交 <b>${otherItems.length}</b> 份</div>`
+    : '';
+  $('selList').innerHTML = todayHead + todayBody + otherHead + otherItems.map(selItemHtml).join('');
+  $('selList').querySelectorAll('.sel-item[data-id]').forEach((node) => {
+    node.addEventListener('click', () => selOpenSubmission(Number(node.dataset.id)));
+  });
+}
+
+
+async function selOpenSubmission(id, silent) {
+  const request = ++selState.detailRequest;
+  selState.currentId = id;
+  if (!silent) {
+    selState.detail = null;
+    $('selDetail').innerHTML = '<div class="empty">加载中…</div>';
+  }
+  $('selDetailStatus').textContent = '加载中…';
+  try {
+    const data = await api('/api/homework/submissions/' + id);
+    if (request !== selState.detailRequest) return;
+    selRenderDetail(data);
+    selRenderList();
+  } catch (error) {
+    if (request !== selState.detailRequest) return;
+    $('selDetailStatus').textContent = '加载失败';
+    if (!silent) $('selDetail').innerHTML = '<div class="empty">加载失败：' + esc(error.message) + '</div>';
+  }
+}
+
+function selRenderDetail(data) {
+  if (data.id !== selState.currentId) return;
+  selState.detail = data;
+  const studentName = data.student_name || selState.items.find((item) => item.id === data.id)?.student_name || '';
+  const grading = SEL_GRADING.has(data.status);
+  $('selDetailStatus').textContent = `#${data.id} · ${SEL_STATUS[data.status] || data.status || ''}`;
+  const items = data.result || [];
+  let title = String(data.district_name || '');
+  if (data.is_daily && data.student_name && title.startsWith(data.student_name + '的')) {
+    title = title.slice(String(data.student_name).length + 1);
+  }
+  const originals = Array.isArray(data.original_images) ? data.original_images : [];
+  const originalsHtml = originals.length
+    ? '<div class="sel-originals-grid">' + originals.map((item, index) => {
+        const url = typeof item === 'string' ? item : ((item && item.url) || '');
+        return '<figure><figcaption>试卷原稿 ' + (index + 1) + '</figcaption>'
+          + '<a href="' + esc(url) + '" target="_blank" rel="noopener">'
+          + '<img src="' + esc(url) + '" alt="试卷原稿 ' + (index + 1) + '" loading="lazy"></a></figure>';
+      }).join('') + '</div>'
+    : '<div class="sel-originals-empty muted">本次提交没有上传试卷原稿（旧提交，或学生上传时未选择原稿）。</div>';
+  // 逐题判定：一题一行，题号 + 学生答案 + 四个状态按钮；按钮直接体现当前判定
+  // （当前状态那颗是实心色），老师看着左边的答题卡点一下就改完，不用往下滚。
+  const rows = items.map((item) => {
+    const verdict = String(item.verdict || '');
+    const verdictLabel = SEL_VERDICT[verdict] || verdict || '';
+    const answer = item.student_answer ? esc(item.student_answer) : '<span class="muted">（空）</span>';
+    const override = (data.overrides || {})[String(item.number)] || {};
+    const note = String(override.note || '').trim();
+    const noteHtml = note
+      ? `<div class="sel-note-line" title="老师备注（导出错题 Word 时会印在教师版里）">备注：${esc(note)}</div>`
+      : '';
+    const pick = (value, text, title) => `<button class="small${verdict === value ? ' on' : ''}" data-sel-override="${item.number}" data-sel-verdict="${value}" type="button" title="${esc(title)}">${text}</button>`;
+    return `<div class="sel-grade-row" data-verdict="${esc(verdict)}" title="第 ${item.number} 题 · ${esc(verdictLabel || '未判定')}">
+      <b>${item.number}</b>
+      <span class="sel-ans">${answer}${noteHtml}</span>
+      <div class="sel-actions-cell">
+        ${pick('correct', '对', '改判为正确')}
+        ${pick('wrong', '错', '改判为错误')}
+        ${pick('unreadable', '待确认', 'AI 看不清或不确定，标为待确认')}
+        ${pick('ignored', '忽略', '忽略此题（如向量题），不计入总题数')}
+      </div>
+    </div>`;
+  }).join('');
+  $('selDetail').innerHTML = `
+    <div class="sel-detail-head">
+      <h2>${esc(studentName)} · ${esc(title)}${data.is_daily ? '' : '一模'}</h2>
+      <span class="sel-pill ${esc(data.status)}">${esc(SEL_STATUS[data.status] || data.status || '')}</span>
+      <button id="selReopen" class="small" type="button" ${grading ? 'disabled' : ''}>允许重交</button>
+      <button id="selDelete" class="small danger" type="button" ${grading ? 'disabled title="请等批改结束后再删除"' : (selState.deleting.has(data.id) ? 'disabled' : '')}>删除作答记录</button>
+      ${window.__teacherMode ? '' : `<a class="small" href="/homework-wrong-book?student_id=${encodeURIComponent(data.student_id)}" target="_blank" rel="noopener">该生全部错题</a>`}
+    </div>
+    <div class="sel-stats">
+      <div class="sel-stat"><b>${data.correct_count}</b><span>正确</span></div>
+      <div class="sel-stat"><b>${data.wrong_count}</b><span>错误</span></div>
+      <div class="sel-stat"><b>${data.total_count}</b><span>总题数</span></div>
+      <div class="sel-stat"><b>${data.unreadable_count}</b><span>待确认</span></div>
+      <div class="sel-stat"><b>${data.ignored_count || 0}</b><span>忽略</span></div>
+    </div>
+    <div class="sel-actions">
+      <button id="selExportWrong" class="small primary" type="button" ${data.exportable_wrong_count ? '' : 'disabled'}>导出本次错题（教师版）</button>
+      <button id="selExportWrongStudent" class="small" type="button" ${data.exportable_wrong_count ? '' : 'disabled'}>导出本次错题（学生版）</button>
+      <span class="muted">教师版含答案、解析和你写的逐题备注；学生版是空白重做卷，不印答案和批注</span>
+    </div>
+    ${data.error_message ? `<p class="sel-note" style="color:#b42318">${esc(data.error_message)}</p>` : ''}
+    <div class="sel-workspace" id="selWorkspace">
+      <figure class="sel-card">
+        <figcaption>学生答题卡</figcaption>
+        <div class="sel-card-frame"><a href="${esc(data.image_url)}" target="_blank" rel="noopener"><img src="${esc(data.image_url)}" alt="学生答题卡" draggable="false"></a></div>
+      </figure>
+      <figure class="sel-card">
+        <figcaption>教师答案卡（同版式）</figcaption>
+        <div class="sel-card-frame"><a href="${esc(data.key_image_url)}" target="_blank" rel="noopener"><img src="${esc(data.key_image_url)}" alt="教师答案卡" draggable="false"></a></div>
+      </figure>
+      <div class="sel-grade">
+        <div class="sel-grade-head"><h3>逐题判定</h3><span class="muted">点「对 / 错」直接改判</span></div>
+        <div class="sel-items" id="selItems">${rows}</div>
+      </div>
+    </div>
+    <div class="sel-originals">
+      <div class="sel-originals-head"><h3>试卷原稿</h3><span class="muted">共 ${originals.length} 张 · 仅人工查看，不参与 AI 判分</span></div>
+      ${originalsHtml}
+    </div>
+    <p class="sel-note">判定来自批改模块；「待确认」表示 AI 看不清或不确定；「忽略」用于向量题等不计入总题数的题目。改判会立即重算正确/错误/总题数，并保留记录。两张答题卡一起上下滚（同版式对齐），整行放不下时按住空白处左右拖。</p>`;
+  $('selDetail').querySelectorAll('[data-sel-override]').forEach((button) => {
+    button.addEventListener('click', () => selOverride(Number(button.dataset.selOverride), button.dataset.selVerdict));
+  });
+  $('selReopen').addEventListener('click', selReopen);
+  $('selDelete').addEventListener('click', (event) => selDeleteSubmission(data, studentName, event.currentTarget));
+  const exportButton = $('selExportWrong');
+  if (exportButton) exportButton.addEventListener('click', () => selExportWrong(data.id, exportButton, 'teacher'));
+  const exportStudentButton = $('selExportWrongStudent');
+  if (exportStudentButton) exportStudentButton.addEventListener('click', () => selExportWrong(data.id, exportStudentButton, 'student'));
+  selBindWorkspace();
+}
+
+/* 学生答题卡 / 教师答案卡同版式：滚一张时按比例带着另一张滚，两列始终对得齐。
+   三列（两张卡 + 判定）总宽超过可用宽度时，按住空白处左右拖即可，不必去找细滚动条。 */
+function selFitWorkspace() {
+  const workspace = $('selWorkspace');
+  if (!workspace) return;
+  // 窄屏（单栏）走 CSS 的自然高度：上下堆叠，不用把整行钉在视口里
+  if (window.innerWidth <= 1000) {
+    workspace.style.height = '';
+    return;
+  }
+  const top = workspace.getBoundingClientRect().top + window.scrollY;
+  workspace.style.height = Math.max(260, Math.round(window.innerHeight - top - 10)) + 'px';
+}
+
+function selBindWorkspace() {
+  const workspace = $('selWorkspace');
+  if (!workspace) return;
+  selFitWorkspace();
+  const frames = Array.from(workspace.querySelectorAll('.sel-card-frame'));
+  let syncing = false;
+  frames.forEach((frame) => {
+    frame.addEventListener('scroll', () => {
+      if (syncing) return;
+      syncing = true;
+      frames.forEach((other) => {
+        if (other === frame) return;
+        const selfMax = frame.scrollHeight - frame.clientHeight;
+        const otherMax = other.scrollHeight - other.clientHeight;
+        other.scrollTop = selfMax > 0 ? (frame.scrollTop / selfMax) * otherMax : 0;
+      });
+      window.requestAnimationFrame(() => { syncing = false; });
+    }, {passive: true});
+  });
+  let panning = false, dragged = false, startX = 0, startLeft = 0;
+  workspace.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    if (event.target.closest('button, a, input, select, textarea')) return;
+    panning = true; dragged = false; startX = event.clientX; startLeft = workspace.scrollLeft;
+  });
+  workspace.addEventListener('pointermove', (event) => {
+    if (!panning) return;
+    const moved = event.clientX - startX;
+    if (!dragged && Math.abs(moved) < 5) return;
+    if (!dragged) {
+      dragged = true;
+      workspace.classList.add('dragging');
+      try { workspace.setPointerCapture(event.pointerId); } catch (error) { /* 老浏览器忽略 */ }
+    }
+    workspace.scrollLeft = startLeft - moved;
+    if (workspace.scrollWidth > workspace.clientWidth) event.preventDefault();
+  });
+  const stopPan = () => {
+    if (!panning) return;
+    panning = false;
+    workspace.classList.remove('dragging');
+  };
+  workspace.addEventListener('pointerup', stopPan);
+  workspace.addEventListener('pointercancel', stopPan);
+  workspace.addEventListener('pointerleave', stopPan);
+  // 拖完手一松会落在图片链接上，别顺带打开原图
+  workspace.addEventListener('click', (event) => {
+    if (!dragged) return;
+    dragged = false;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
+  const syncCursor = () => workspace.classList.toggle('can-pan', workspace.scrollWidth > workspace.clientWidth + 1);
+  syncCursor();
+  window.addEventListener('resize', syncCursor, {passive: true});
+}
+
+// 窗口大小变化时重新按视口算高度（绑定一次就够，不能跟着每次重渲染加监听）
+window.addEventListener('resize', () => {
+  const tab = $('tabSelection');
+  if (tab && !tab.hidden) selFitWorkspace();
+}, {passive: true});
+
+async function selOverride(number, verdict) {
+  if (!selState.currentId) return;
+  const overrides = (selState.detail && selState.detail.overrides) || {};
+  const existing = String((overrides[String(number)] || {}).note || '');
+  const entered = window.prompt('改判备注（可留空；导出错题时会印在教师版里）', existing);
+  if (entered === null) return;  // 点取消 = 这次不改，别把已经写好的备注顺手清掉
+  try {
+    const data = await api(`/api/homework/submissions/${selState.currentId}/items/${number}`, {
+      method: 'PATCH',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({verdict, note: entered})
+    });
+    selRenderDetail(data);
+    await selLoadList(true);
+  } catch (error) {
+    window.alert('改判失败：' + error.message);
+  }
+}
+
+async function selReopen() {
+  if (!selState.currentId) return;
+  if (!window.confirm('允许该学生重新提交这个区？原记录会保留。')) return;
+  try {
+    const data = await api(`/api/homework/submissions/${selState.currentId}/reopen`, {method: 'POST'});
+    selRenderDetail(data);
+    await selLoadList(true);
+  } catch (error) {
+    window.alert('重开失败：' + error.message);
+  }
+}
+
+async function selDeleteSubmission(data, studentName, button) {
+  const id = data.id;
+  if (id !== selState.currentId || selState.deleting.has(id)) return;
+  const target = `${studentName ? studentName + ' · ' : ''}${selItemTitle(data)}（提交 #${id}）`;
+  if (!window.confirm(`确定删除「${target}」的作答记录？\n本次作答和对应错题将从记录中移除，不会删除题目、作业题包或其他提交。`)) return;
+  selState.deleting.add(id);
+  button.disabled = true;
+  try {
+    await api(`/api/homework/submissions/${id}`, {method: 'DELETE'});
+    selState.items = selState.items.filter((item) => item.id !== id);
+    if (selState.currentId === id) {
+      ++selState.detailRequest;
+      selState.currentId = 0;
+      selState.detail = null;
+      $('selDetailStatus').textContent = '作答记录已删除';
+      $('selDetail').innerHTML = '<div class="empty">作答记录已删除。可从左侧选择其他提交。</div>';
+    }
+    selRenderList();
+    await selLoadList(true);
+  } catch (error) {
+    window.alert('删除失败：' + error.message);
+  } finally {
+    selState.deleting.delete(id);
+    if (selState.currentId === id && $('selDelete')) $('selDelete').disabled = false;
+  }
+}
+
+
+async function selExportWrong(id, button, version) {
+  const exportVersion = version === 'student' ? 'student' : 'teacher';
+  if (button) button.disabled = true;
+  try {
+    const headers = token ? {'X-Local-Token': token} : {};
+    const response = await fetch(`/api/homework/submissions/${id}/wrong-export.docx?version=${exportVersion}`, {headers, credentials: 'same-origin'});
+    if (!response.ok) {
+      let detail = `HTTP ${response.status}`;
+      try { detail = (await response.json()).detail || detail; } catch (error) { /* 保持状态码 */ }
+      throw new Error(detail);
+    }
+    const blob = await response.blob();
+    const disposition = response.headers.get('Content-Disposition') || '';
+    let filename = '选填错题.docx';
+    const utf8 = disposition.match(/filename\*=utf-8''([^;]+)/i);
+    if (utf8) filename = decodeURIComponent(utf8[1]);
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  } catch (error) {
+    window.alert('导出失败：' + error.message);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+/* ---------- 新建选填作业 ---------- */
+async function selOpenCreate() {
+  $('selStepPick').hidden = false;
+  $('selStepResult').hidden = true;
+  selSetStatus('');
+  $('selCreateBtn').disabled = false;
+  $('selConceptSearch').value = '';
+  selState.filter = '';
+  const modal = $('selDialog');
+  if (typeof modal.showModal === 'function') modal.showModal();
+  await Promise.all([selLoadStudents(), selLoadConcepts()]);
+  selRenderConcepts();
+}
+
+async function selLoadStudents() {
+  try {
+    const data = await api('/api/written/students');
+    const items = data.items || [];
+    $('selStudent').innerHTML = items.length
+      ? items.map((item) => `<option value="${item.id}">${esc(item.name)}（${esc(item.grade || '年级未标注')}）</option>`).join('')
+      : '<option value="">没有学生档案</option>';
+  } catch (error) {
+    $('selStudent').innerHTML = '<option value="">加载失败</option>';
+  }
+}
+
+async function selLoadConcepts() {
+  $('selConceptList').innerHTML = '<div class="empty">加载知识点…</div>';
+  try {
+    const data = await api('/api/homework/selection-concepts');
+    selState.concepts = data.items || [];
+  } catch (error) {
+    selState.concepts = [];
+    $('selConceptList').innerHTML = '<div class="empty">加载失败：' + esc(error.message) + '</div>';
+    return;
+  }
+  selRenderConcepts();
+}
+
+function selRenderConcepts() {
+  const keyword = selState.filter.trim().toLowerCase();
+  let items = selState.concepts;
+  if (keyword) {
+    items = items.filter((item) => (String(item.name || '') + ' ' + String(item.grade || '')).toLowerCase().includes(keyword));
+  }
+  if (!items.length) {
+    $('selConceptList').innerHTML = '<div class="empty">' + (selState.concepts.length ? '没有匹配的知识点' : '题库里还没有可上答题卡的选择 / 填空题') + '</div>';
+    selUpdatePicked();
+    return;
+  }
+  $('selConceptList').innerHTML = items.slice(0, 500).map((item) => {
+    const picked = selState.picked.has(String(item.id));
+    return `<label class="sel-concept${picked ? ' on' : ''}" data-id="${esc(item.id)}">
+      <input type="checkbox" class="sel-check" data-id="${esc(item.id)}" ${picked ? 'checked' : ''}>
+      <span>${esc(item.name)}<span class="meta"> · ${esc(item.grade || '年级未标注')}</span></span>
+      <span class="count">选 ${Number(item.choice_count || 0)} / 填 ${Number(item.fill_count || 0)}</span>
+    </label>`;
+  }).join('');
+  selUpdatePicked();
+}
+
+function selUpdatePicked() {
+  let choice = 0;
+  let fill = 0;
+  selState.concepts.forEach((item) => {
+    if (!selState.picked.has(String(item.id))) return;
+    choice += Number(item.choice_count || 0);
+    fill += Number(item.fill_count || 0);
+  });
+  $('selPicked').textContent = `已选 ${selState.picked.size} 个知识点` +
+    (selState.picked.size ? ` · 可用：选择 ${choice} 道 / 填空 ${fill} 道（最终固定出 9 + 9）` : '');
+}
+
+async function selCreate() {
+  const studentId = Number($('selStudent').value || 0);
+  if (!studentId) { selSetStatus('请选择学生', true); return; }
+  if (!selState.picked.size) { selSetStatus('请至少勾选一个知识点', true); return; }
+  const button = $('selCreateBtn');
+  button.disabled = true;
+  selSetStatus('正在抽题并生成教师答案卡，约 5-15 秒…');
+  try {
+    const data = await api('/api/homework/selection-packs', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({student_id: studentId, node_ids: Array.from(selState.picked)})
+    });
+    selState.lastPack = data;
+    $('selStepPick').hidden = true;
+    $('selStepResult').hidden = false;
+    $('selResultTitle').textContent = data.title || '选填作业';
+    $('selResultMeta').textContent = `${data.student_name || ''} · 共 ${data.question_count} 题（选择 ${data.choice_count} / 填空 ${data.fill_count}）· ${data.practice_date || ''}`;
+    $('selResultHint').textContent = '把题目卷和答题卡打印给学生；学生写完打开闯关页 → 「每日作业」，拍照上传答题卡，AI 会自动批改，结果显示在「选填批改」列表里。'
+      + (data.portal_url ? ' 闯关页：' + data.portal_url : '');
+    await selLoadList(true);
+  } catch (error) {
+    selSetStatus(error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function selExportAnswerSheet(button) {
+  if (button) button.disabled = true;
+  try {
+    const headers = token ? {'X-Local-Token': token} : {};
+    const response = await fetch('/api/homework/answer-sheet.pdf', {headers, credentials: 'same-origin'});
+    if (!response.ok) {
+      let detail = `HTTP ${response.status}`;
+      try { detail = (await response.json()).detail || detail; } catch (error) { /* 保持状态码 */ }
+      throw new Error(detail);
+    }
+    const blob = await response.blob();
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = '通用答题卡_18行_带上传二维码.pdf';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  } catch (error) {
+    window.alert('导出失败：' + error.message);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+async function selDownload(kind, button) {
+  const pack = selState.lastPack;
+  if (!pack) return;
+  const url = (pack.downloads || {})[kind];
+  if (!url) { window.alert('这个文件还没生成'); return; }
+  if (button) button.disabled = true;
+  try {
+    const headers = token ? {'X-Local-Token': token} : {};
+    const response = await fetch(url, {headers, credentials: 'same-origin'});
+    if (!response.ok) {
+      let detail = `HTTP ${response.status}`;
+      try { detail = (await response.json()).detail || detail; } catch (error) { /* 保持状态码 */ }
+      throw new Error(detail);
+    }
+    const blob = await response.blob();
+    const suffix = {pdf: '.pdf', docx: '.docx', answer_sheet: '.docx'}[kind] || '';
+    const name = kind === 'answer_sheet'
+      ? '每日作业答题卡_通用版.docx'
+      : `${pack.student_name || '学生'}_选填_${pack.practice_date || ''}${suffix}`;
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  } catch (error) {
+    window.alert('下载失败：' + error.message);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+/* 左侧「选填提交」列表可收起：收起后只剩一条竖标题，详情整行拿来放答题卡和判定。
+   状态记在 localStorage，下次进来还是上次的用法。 */
+function selCollapseList(collapsed, options) {
+  const layout = $('selLayout');
+  if (!layout) return;
+  layout.classList.toggle('list-collapsed', !!collapsed);
+  const fold = $('selListToggle');
+  if (fold) {
+    fold.textContent = collapsed ? '»' : '«';
+    fold.setAttribute('aria-expanded', String(!collapsed));
+    fold.title = collapsed ? '展开提交列表' : '收起列表（腾出空间看答题卡）';
+  }
+  if (!(options && options.silent)) {
+    try { localStorage.setItem('written-homework-sel-list-collapsed', collapsed ? '1' : '0'); } catch (error) { /* 隐私模式忽略 */ }
+  }
+}
+
+function selRestoreListCollapsed() {
+  let collapsed = false;
+  try { collapsed = localStorage.getItem('written-homework-sel-list-collapsed') === '1'; } catch (error) { collapsed = false; }
+  selCollapseList(collapsed, {silent: true});
+}
+
+function selWireOnce() {
+  if (selState.wiring) return;
+  selState.wiring = true;
+  $('tabBtnMixed').addEventListener('click', () => activateTab('mixed'));
+  $('tabBtnSelection').addEventListener('click', () => activateTab('selection'));
+  $('selListToggle').addEventListener('click', () => selCollapseList(true));
+  $('selRailExpand').addEventListener('click', () => selCollapseList(false));
+  selRestoreListCollapsed();
+  $('selNewBtn').addEventListener('click', selOpenCreate);
+  $('selRefreshBtn').addEventListener('click', () => selLoadList());
+  $('selDistrict').addEventListener('change', () => selLoadList());
+  $('selStatus').addEventListener('change', () => selLoadList());
+  $('selDialogClose').addEventListener('click', () => $('selDialog').close());
+  $('selResultDone').addEventListener('click', () => {
+    $('selDialog').close();
+    activateTab('selection');
+    selLoadList(true);
+  });
+  $('selKeyBtn').addEventListener('click', () => {
+    if (selState.lastPack) window.open(selState.lastPack.downloads.key_image, '_blank', 'noopener');
+  });
+  $('selCreateBtn').addEventListener('click', selCreate);
+  $('selConceptSearch').addEventListener('input', (event) => {
+    selState.filter = event.target.value;
+    selRenderConcepts();
+  });
+  $('selConceptList').addEventListener('change', (event) => {
+    const box = event.target.closest('input.sel-check');
+    if (!box) return;
+    const id = String(box.dataset.id || '');
+    if (!id) return;
+    if (box.checked) selState.picked.add(id);
+    else selState.picked.delete(id);
+    const row = box.closest('.sel-concept');
+    if (row) row.classList.toggle('on', box.checked);
+    selUpdatePicked();
+  });
+  document.querySelectorAll('[data-sel-download]').forEach((button) => {
+    button.addEventListener('click', () => selDownload(button.dataset.selDownload, button));
+  });
+  const sheetBtn = $('selAnswerSheetBtn');
+  if (sheetBtn) sheetBtn.addEventListener('click', () => selExportAnswerSheet(sheetBtn));
+}
+
+selWireOnce();
+
+(async function bootstrap() {
+  await loadList();
+  // 从错题本「查看原卷」跳回来：/written-homework?id=…
+  const params = new URLSearchParams(location.search);
+  const requested = Number(params.get('id') || 0);
+  if (requested > 0) openDetail(requested);
+  // 第二个选项卡：?tab=selection 可直接落地；否则记住上次用的选项卡
+  let tab = String(params.get('tab') || '');
+  if (!tab) {
+    try { tab = localStorage.getItem('written-homework-tab') || ''; } catch (error) { tab = ''; }
+  }
+  if (tab === 'selection') {
+    activateTab('selection', {silent: true});
+  }
+})();
+</script>
+</body>
+</html>

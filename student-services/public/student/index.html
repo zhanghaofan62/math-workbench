@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c1524">
+<meta name="robots" content="noindex, nofollow">
+<title>勇者的数学旅程 · 学生入口</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --ink: #10202f;
+    --gold: #f2c25c;
+    --gold-deep: #b68739;
+    --paper: #fff8e2;
+    --muted: #b9c6d6;
+    --line: #35506b;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    display: flex; flex-direction: column;
+    min-height: 100dvh;
+    background:
+      radial-gradient(1200px 600px at 50% -10%, #1a3050 0%, rgba(26,48,80,0) 70%),
+      linear-gradient(180deg, #0c1524 0%, #0a1220 55%, #080e19 100%);
+    color: var(--paper);
+    font-family: "Microsoft YaHei", "PingFang SC", system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+  }
+  button { font-family: inherit; }
+
+  /* ── 登录 ─────────────────────────────────────────── */
+  .login-wrap {
+    flex: 1 1 auto; display: grid; place-items: center;
+    padding: max(18px, env(safe-area-inset-top)) 14px max(18px, env(safe-area-inset-bottom));
+    overflow-y: auto;
+  }
+  .login-card {
+    width: min(430px, 100%);
+    padding: 26px 22px 24px;
+    border: 3px solid var(--gold-deep);
+    background: linear-gradient(180deg, #16263a, #101d2e 60%, #0d1826);
+    box-shadow: 0 0 0 4px rgba(242,194,92,.10), 0 18px 40px rgba(0,0,0,.45);
+    text-align: center;
+  }
+  .kicker {
+    margin: 0 0 8px; color: var(--gold); font: 800 11px/1.4 ui-monospace, monospace;
+    letter-spacing: .22em;
+  }
+  .login-card h1 { margin: 0 0 6px; font-size: clamp(24px, 7vw, 30px); letter-spacing: .04em; }
+  .login-card .sub { margin: 0 0 22px; color: var(--muted); font-size: 13px; line-height: 1.7; }
+  .field { display: grid; gap: 8px; text-align: left; }
+  .field span { color: #e8d9b4; font-size: 13px; font-weight: 700; }
+  .field input {
+    width: 100%; min-height: 52px; padding: 12px 14px;
+    border: 2px solid var(--line); background: #0b1624; color: #fff;
+    font-size: 18px; font-weight: 700; letter-spacing: .04em; outline: none;
+  }
+  .field input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(242,194,92,.18); }
+  .hint { margin: 8px 0 0; color: #8fa2b8; font-size: 12px; line-height: 1.6; text-align: left; }
+  .primary-btn {
+    width: 100%; min-height: 54px; margin-top: 18px;
+    border: 3px solid #a77927; background: linear-gradient(180deg, #f6d078, #d9a937);
+    color: #2a2110; font-size: 17px; font-weight: 900; letter-spacing: .16em;
+    box-shadow: 0 5px 0 #8a5f1a; cursor: pointer;
+  }
+  .primary-btn:active { transform: translateY(2px); box-shadow: 0 3px 0 #8a5f1a; }
+  .primary-btn[disabled] { opacity: .6; cursor: default; }
+  .status { min-height: 20px; margin: 12px 0 0; font-size: 12.5px; line-height: 1.6; color: #f0a9a0; }
+  .status.ok { color: #9fe0b2; }
+
+  /* ── 登录后 ───────────────────────────────────────── */
+  .app { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+  .top {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: max(10px, env(safe-area-inset-top)) 14px 10px;
+    border-bottom: 2px solid rgba(242,194,92,.28);
+    background: rgba(8,15,25,.86);
+  }
+  .brand { display: grid; gap: 2px; min-width: 0; }
+  .brand strong { font-size: 15px; letter-spacing: .06em; }
+  .brand small { color: var(--gold); font: 800 10px/1.4 ui-monospace, monospace; letter-spacing: .2em; }
+  .who { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .who span {
+    max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    padding: 5px 10px; border: 1px solid rgba(242,194,92,.5); color: #ffe9b0;
+    font-size: 12.5px; font-weight: 800;
+  }
+  .who button {
+    padding: 6px 12px; border: 1px solid #4a627c; background: transparent;
+    color: var(--muted); font-size: 12.5px; font-weight: 700; cursor: pointer;
+  }
+  .who .landscape-btn {
+    padding: 6px 10px; border: 2px solid #a77927; border-radius: 4px;
+    background: linear-gradient(180deg, #f6d078, #d9a937); color: #2a2110;
+    font-size: 12.5px; font-weight: 900; letter-spacing: .06em; white-space: nowrap;
+  }
+  .who .landscape-btn[hidden] { display: none !important; }
+  .tabs {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+    padding: 8px 10px; background: rgba(8,15,25,.55);
+  }
+  .tab {
+    display: grid; gap: 3px; place-items: center;
+    min-height: 54px; padding: 7px 4px;
+    border: 2px solid #2a3f56; background: #101c2b; color: #b9c6d6;
+    font-size: 12.5px; font-weight: 800; letter-spacing: .04em; cursor: pointer;
+  }
+  .tab .ico { font-size: 17px; line-height: 1; }
+  .tab.is-active { border-color: var(--gold); background: #1b2c40; color: #ffe9b0; box-shadow: inset 0 -3px 0 var(--gold); }
+
+  .stage { flex: 1 1 auto; position: relative; min-height: 0; background: #08111c; }
+  .pane { position: absolute; inset: 0; display: none; }
+  .pane.is-active { display: block; }
+  .pane iframe { display: block; width: 100%; height: 100%; border: 0; background: #0b1523; }
+  .loading {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    color: #8fa2b8; font-size: 13px; letter-spacing: .1em;
+  }
+
+  /* ── 召唤师横屏（2026-11-29）────────────────────────────
+     学生入口里的召唤师是 iframe。把 iframe 的宽高互换再转 90°，
+     iframe 内部拿到的就是横屏视口，棋盘/题目/弹窗全部跟着横过来；
+     不依赖系统方向锁，iPhone 竖屏锁定开着也能用。
+     退出：游戏顶栏「退出横屏」（无弹窗时）；
+           游戏里有弹窗（引导/准备/答题卡）时，用下面这个同样旋转过的按钮。 */
+  body.is-landscape .top,
+  body.is-landscape .tabs { display: none !important; }
+  body.is-landscape .app { position: fixed; inset: 0; }
+  body.is-landscape .stage { position: fixed; inset: 0; }
+  body.is-landscape .pane.is-active { position: absolute; inset: 0; }
+  .landscape-fallback {
+    display: none; position: fixed; z-index: 95;
+    width: 96px; height: 34px; padding: 0; border-radius: 999px;
+    border: 2px solid #a77927;
+    background: linear-gradient(180deg, #f6d078, #d9a937);
+    color: #2a2110; font-size: 13px; font-weight: 900; letter-spacing: .06em;
+    transform-origin: center; cursor: pointer;
+    box-shadow: 0 6px 16px rgba(0,0,0,.4);
+  }
+  body.is-landscape .landscape-fallback:not([hidden]) { display: block; }
+  .landscape-fallback[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+  <section id="loginView" class="login-wrap">
+    <form id="loginForm" class="login-card" autocomplete="off">
+      <p class="kicker">本地候选 · 学生入口</p>
+      <h1>勇者的数学旅程</h1>
+      <p class="sub">本机演示不登记真实姓名；作业上传不开放。</p>
+      <label class="field">
+        <span>演示席位</span>
+        <input id="studentName" name="studentName" value="Demo-01" readonly enterkeyhint="go">
+      </label>
+      <p class="hint">只使用虚构席位 Demo-01。</p>
+      <button id="loginButton" class="primary-btn" type="submit">进入演示</button>
+      <p id="loginStatus" class="status" role="status" aria-live="polite"></p>
+    </form>
+  </section>
+
+  <div id="appView" class="app" hidden>
+    <header class="top">
+      <div class="brand"><strong>勇者的数学旅程</strong><small>STUDENT ENTRY</small></div>
+      <div class="who"><span id="whoName">—</span><button id="landscapeBtn" class="landscape-btn" type="button" hidden title="把召唤师横过来玩">⟳ 横屏</button><button id="logoutBtn" type="button">退出</button></div>
+    </header>
+    <nav class="tabs" aria-label="学生学习入口">
+      <button class="tab is-active" type="button" data-tab="upload"><span class="ico" aria-hidden="true">1</span>上传作业</button>
+      <button class="tab" type="button" data-tab="summoner"><span class="ico" aria-hidden="true">2</span>圣谱召唤师</button>
+      <button class="tab" type="button" data-tab="dungeon"><span class="ico" aria-hidden="true">3</span>每日闯关</button>
+    </nav>
+    <main class="stage">
+      <section class="pane is-active" data-pane="game">
+        <iframe id="gameFrame" title="数学作业与闯关" ></iframe>
+      </section>
+      <section class="pane" data-pane="summoner">
+        <iframe id="summonerFrame" title="圣谱召唤师" allow="fullscreen"></iframe>
+      </section>
+    </main>
+    <button id="landscapeFallback" class="landscape-fallback" type="button" hidden>退出横屏</button>
+  </div>
+
+<script src="entry.js"></script></body></html>

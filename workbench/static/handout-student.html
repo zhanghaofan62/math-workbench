@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<link rel="stylesheet" href="/static/css/local-base.css">
+<script src="/static/js/local-math.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>学生档案 · 讲义与课堂记录</title>
+<link rel="icon" type="image/svg+xml" href="/static/workbench-symbol.svg">
+
+
+<link rel="stylesheet" href="/static/css/handout-mobile.css">
+
+<script src="/static/lib/katex/katex.min.js"></script>
+<script src="/static/js/katex-math-guard.js"></script>
+
+<style>
+  :root { --brand: #8B5CF6; --brand-deep: #6D28D9; }
+  body { background: #F8F6FF; font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+  .brand-bg { background: var(--brand); }
+  .content { white-space: pre-wrap; line-height: 1.7; }
+</style>
+</head>
+<body class="min-h-screen">
+<header class="brand-bg text-white">
+  <div class="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <i class="fas fa-user-graduate"></i>
+      <div>
+        <h1 id="title" class="text-base font-semibold">学生档案</h1>
+        <p id="subtitle" class="text-xs text-violet-100"></p>
+      </div>
+    </div>
+    <nav class="flex items-center gap-2 text-sm">
+      <a href="/handout-home" class="px-3 py-1.5 rounded-md bg-white/10 hover:bg-white/20">← 模块六</a>
+      <a href="/handout-library" class="px-3 py-1.5 rounded-md bg-white/15 hover:bg-white/25">讲义库</a>
+      <a href="/" class="px-3 py-1.5 rounded-md bg-white/10 hover:bg-white/20">题库首页</a>
+    </nav>
+  </div>
+</header>
+
+<main class="max-w-5xl mx-auto px-6 py-6 space-y-6">
+  <section class="bg-white rounded-lg shadow-sm p-5">
+    <h2 class="text-sm font-semibold text-slate-800 mb-3">上过的讲义</h2>
+    <div id="lessons" class="space-y-2 text-sm text-slate-500">加载中…</div>
+  </section>
+
+  <section class="bg-white rounded-lg shadow-sm p-5">
+    <div class="flex items-start justify-between mb-3 gap-3">
+      <h2 class="text-sm font-semibold text-slate-800">错题（<span id="wrongCount">0</span>）</h2>
+      <p class="text-[11px] text-slate-400 text-right leading-snug">
+        备课台「标错题」时选中这名学生，就会记到这里；下次给该生生成讲义自动把它们排进前课复习。
+      </p>
+    </div>
+    <div id="wrong" class="space-y-3 text-sm text-slate-500">加载中…</div>
+  </section>
+
+  <section class="bg-white rounded-lg shadow-sm p-5">
+    <h2 class="text-sm font-semibold text-slate-800 mb-3">课堂记录与备课笔记</h2>
+    <div id="notes" class="space-y-3 text-sm text-slate-500">加载中…</div>
+  </section>
+</main>
+
+<script>
+const params = new URLSearchParams(location.search);
+const STUDENT_ID = params.get('student');
+
+function esc(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+function renderMath(el) {
+  if (window.renderWorkbenchMath) {
+    renderWorkbenchMath(el, {
+      delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+      throwOnError: false,
+    });
+  }
+}
+
+async function api(path, options) {
+  const opts = Object.assign({ headers: {} }, options || {});
+  if (opts.method && opts.method !== 'GET') opts.headers['X-Local-Token'] = window.__localToken || '';
+  const response = await fetch(path, opts);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.detail || ('请求失败 ' + response.status));
+  return data;
+}
+
+function updateWrongCount() {
+  const count = document.querySelectorAll('#wrong .wrong-card').length;
+  document.getElementById('wrongCount').textContent = String(count);
+}
+
+function wrongCard(item) {
+  const card = document.createElement('div');
+  card.className = 'wrong-card border border-rose-100 rounded-lg p-3';
+  card.dataset.markId = item.wrong_mark_id;
+  const markBits = [];
+  if (item.mark_lesson_title) {
+    markBits.push((item.mark_lesson_id
+      ? '<a class="text-violet-700 hover:underline" href="/handout-prep?lesson=' + esc(item.mark_lesson_id) + '">' +
+        esc(item.mark_lesson_title) + '</a>'
+      : esc(item.mark_lesson_title)) +
+      (item.mark_lesson_date ? ' · ' + esc(item.mark_lesson_date) : ''));
+  }
+  if (item.marked_at) markBits.push('标注于 ' + esc(String(item.marked_at).slice(0, 16)));
+  const head = document.createElement('div');
+  head.className = 'flex items-start justify-between gap-3 mb-1';
+  head.innerHTML =
+    '<div class="text-[11px] text-slate-400 leading-snug">' +
+      '<span class="text-rose-700 font-semibold mr-1">错题</span>' +
+      esc(item.difficulty_name || '') + (item.source ? ' · ' + esc(item.source) : '') +
+      (markBits.length ? '<br>' + markBits.join(' · ') : '') +
+    '</div>';
+  const del = document.createElement('button');
+  del.type = 'button';
+  del.className = 'wrong-del text-xs px-2 py-1 rounded border border-rose-200 text-rose-700 bg-rose-50 shrink-0';
+  del.textContent = '删除';
+  del.title = '从错题档案里删除（题目本身不删）';
+  del.addEventListener('click', async () => {
+    if (!confirm('从错题档案里删除这道题？只删标记，题库里的题目不动。')) return;
+    del.disabled = true;
+    try {
+      await api('/api/handout/wrong-questions/' + item.wrong_mark_id, { method: 'DELETE' });
+      card.remove();
+      updateWrongCount();
+      if (!document.querySelectorAll('#wrong .wrong-card').length) {
+        document.getElementById('wrong').innerHTML = '<p class="text-slate-400">还没有错题</p>';
+      }
+    } catch (error) {
+      del.disabled = false;
+      alert('删除失败：' + error.message);
+    }
+  });
+  head.appendChild(del);
+  card.appendChild(head);
+
+  const stem = document.createElement('div');
+  stem.className = 'content text-slate-800 text-sm';
+  stem.textContent = String(item.content || '');
+  card.appendChild(stem);
+
+  if (item.answer) {
+    const answer = document.createElement('details');
+    answer.className = 'mt-2 text-sm';
+    answer.innerHTML = '<summary class="cursor-pointer text-xs text-violet-700">' +
+      esc(item.answer_label || '答案') + '</summary>' +
+      '<div class="content mt-1 text-slate-700"></div>';
+    answer.querySelector('.content').textContent = String(item.answer || '');
+    card.appendChild(answer);
+  }
+  if (item.detail) {
+    const detail = document.createElement('details');
+    detail.className = 'mt-1 text-sm';
+    detail.innerHTML = '<summary class="cursor-pointer text-xs text-slate-500">展开详解</summary>' +
+      '<div class="content mt-1 text-slate-700"></div>';
+    detail.querySelector('.content').textContent = String(item.detail || '');
+    card.appendChild(detail);
+  }
+  return card;
+}
+
+function renderWrong(items) {
+  const box = document.getElementById('wrong');
+  box.innerHTML = '';
+  if (!items.length) {
+    box.innerHTML = '<p class="text-slate-400">还没有错题。在备课台题目上方点「标错题」，选中这名学生即可。</p>';
+    updateWrongCount();
+    return;
+  }
+  items.forEach(item => box.appendChild(wrongCard(item)));
+  updateWrongCount();
+  renderMath(box);
+}
+
+(async function init() {
+  if (!STUDENT_ID) {
+    document.getElementById('lessons').textContent = '缺少 student 参数';
+    return;
+  }
+  const data = await (await fetch('/api/handout/students/' + STUDENT_ID + '/profile')).json();
+  const student = data.student || {};
+  document.getElementById('title').textContent = student.name || '学生档案';
+  document.getElementById('subtitle').textContent =
+    (student.grade || '') + ' · ' + (student.class_name || '') + ' · 难度档 ' + (student.practice_level || '-');
+
+  const lessons = data.lessons || [];
+  document.getElementById('lessons').innerHTML = lessons.length
+    ? lessons.map(item =>
+        '<div class="flex items-center justify-between border-b border-slate-100 pb-2">' +
+          '<div><span class="text-slate-800">' + esc(item.title) + '</span>' +
+          '<span class="text-xs text-slate-400 ml-2">' + esc(item.lesson_date) + ' · ' + esc(item.status) + '</span></div>' +
+          '<a class="text-xs text-violet-700 hover:underline" href="/handout-prep?lesson=' + item.id + '">打开备课台</a>' +
+        '</div>').join('')
+    : '<p class="text-slate-400">还没有讲义</p>';
+
+  // 错题：备课台标进来的，生成讲义时会自动排进前课复习
+  renderWrong(data.wrong_questions || []);
+
+  const notes = data.notes || [];
+  const box = document.getElementById('notes');
+  if (!notes.length) { box.innerHTML = '<p class="text-slate-400">还没有课堂记录</p>'; return; }
+  box.innerHTML = notes.map(note => {
+    const tags = (note.error_tags || []).map(tag =>
+      '<span class="text-[11px] px-1.5 py-0.5 rounded bg-violet-50 text-violet-700 mr-1">' + esc(tag) + '</span>').join('');
+    return '<div class="border border-slate-100 rounded-lg p-3">' +
+      '<div class="text-[11px] text-slate-400 mb-1">' + esc(String(note.created_at || '').slice(0, 16)) +
+        ' · ' + esc(note.kind === 'class' ? '课堂记录' : '备课笔记') +
+        ' · 题目 #' + esc(note.question_id) + '</div>' +
+      '<div class="text-slate-600 text-xs mb-1 content">' + esc(String(note.question_content || '').slice(0, 120)) + '</div>' +
+      '<div class="text-slate-800 content">' + esc(note.body_md || '') + '</div>' +
+      (tags ? '<div class="mt-1">' + tags + '</div>' : '') +
+    '</div>';
+  }).join('');
+  renderMath(box);
+})();
+</script>
+</body>
+</html>

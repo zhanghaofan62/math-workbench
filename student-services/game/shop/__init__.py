@@ -1,0 +1,42 @@
+"""Shop catalog, purchase and card-pool projection helpers."""
+
+from .adapter import (
+    ARMOR_SLOTS,
+    DEFAULT_CATALOG,
+    FRAGMENT_EXCHANGE_FALLBACK_RATES,
+    FRAGMENT_EXCHANGE_SOURCES,
+    FRAGMENT_EXCHANGE_TARGET_KEY,
+    NO_INJURY_BLADE_BLUEPRINT,
+    NO_INJURY_BLADE_BLUEPRINT_ID,
+    can_draw,
+    can_exchange_fragments,
+    can_purchase,
+    check_idempotency,
+    default_catalog,
+    exchangeFragments,
+    exchange_fragments,
+    fragment_exchange_balances,
+    fragment_source_resource_key,
+    normalize_draw_result,
+    normalize_fragment_exchange_catalog,
+    normalize_fragment_exchange_result,
+    normalize_gacha,
+    normalize_purchase_result,
+    normalize_shop_item,
+    normalize_shop_snapshot,
+    request_fingerprint,
+    validate_draw_request,
+    validate_purchase_request,
+)
+
+__all__ = [
+    "ARMOR_SLOTS", "DEFAULT_CATALOG", "FRAGMENT_EXCHANGE_FALLBACK_RATES",
+    "FRAGMENT_EXCHANGE_SOURCES", "FRAGMENT_EXCHANGE_TARGET_KEY",
+    "NO_INJURY_BLADE_BLUEPRINT", "NO_INJURY_BLADE_BLUEPRINT_ID", "can_draw",
+    "can_exchange_fragments", "can_purchase", "check_idempotency", "default_catalog",
+    "exchangeFragments", "exchange_fragments", "fragment_exchange_balances", "fragment_source_resource_key",
+    "normalize_draw_result", "normalize_fragment_exchange_catalog",
+    "normalize_fragment_exchange_result", "normalize_gacha",
+    "normalize_purchase_result", "normalize_shop_item", "normalize_shop_snapshot",
+    "request_fingerprint", "validate_draw_request", "validate_purchase_request",
+]

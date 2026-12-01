@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<link rel="stylesheet" href="/static/css/local-base.css">
+<script src="/static/js/local-math.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>报错题处理 · 课中讲义 / 闯关游戏 / 知识漫游</title>
+  
+  
+  <style>
+    :root {
+      --bg: #f6f5fb;
+      --panel: #ffffff;
+      --border: #e4e1f0;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --brand: #6d28d9;
+      --brand-soft: #f2ecff;
+      --danger: #b42318;
+      --ok: #067647;
+      --warn: #b54708;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 14px;
+      line-height: 1.65;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      align-items: baseline;
+      justify-content: space-between;
+      padding: 14px 20px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    header h1 { margin: 0; font-size: 18px; letter-spacing: 0.02em; }
+    header .links { display: flex; gap: 14px; font-size: 13px; flex-wrap: wrap; }
+    a { color: var(--brand); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 16px 16px 80px; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      padding: 12px 14px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 14px;
+    }
+    .toolbar .spacer { flex: 1 1 40px; }
+    .toolbar label { font-size: 12px; color: var(--muted); }
+    select, button {
+      font: inherit;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 7px 11px;
+      cursor: pointer;
+    }
+    button.primary {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: #fff;
+      font-weight: 600;
+    }
+    button.primary:disabled, button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.ghost { background: var(--brand-soft); border-color: #ddd2f7; color: var(--brand); font-weight: 600; }
+    button.danger { background: #fef3f2; border-color: #fecdca; color: var(--danger); font-weight: 600; }
+    button.done { background: #ecfdf3; border-color: #abefc6; color: var(--ok); font-weight: 600; }
+    .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 16px; }
+    .stat {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .stat b { display: block; font-size: 22px; line-height: 1.2; }
+    .stat span { font-size: 12px; color: var(--muted); }
+    .stat small { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); }
+    .source-section { margin-bottom: 22px; }
+    .source-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 6px 12px;
+      margin: 0 0 8px;
+      padding: 0 2px;
+    }
+    .source-head h2 { margin: 0; font-size: 16px; }
+    .source-head .desc { font-size: 12px; color: var(--muted); }
+    .source-head .count { font-size: 12px; color: var(--brand); font-weight: 700; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      border-radius: 999px;
+      padding: 1px 9px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: #f9f8fd;
+      color: #4b5563;
+      white-space: nowrap;
+    }
+    .chip.qid { background: #eef2ff; border-color: #c7d2fe; color: #3730a3; }
+    .chip.handout { background: #eef6ff; border-color: #b6dcff; color: #075985; }
+    .chip.dungeon { background: #fff4e5; border-color: #fed7aa; color: #9a3412; }
+    .chip.roaming { background: #ecfdf3; border-color: #abefc6; color: #067647; }
+    .chip.warn { background: #fff7ed; border-color: #fed7aa; color: var(--warn); }
+    .chip.missing { background: #fef3f2; border-color: #fecdca; color: var(--danger); }
+    .reports { margin: 6px 0 10px; display: grid; gap: 6px; }
+    .report-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2px 10px;
+      font-size: 12px;
+      padding: 7px 10px;
+      border-radius: 9px;
+      background: #faf9fd;
+      border: 1px solid #f0edf9;
+      color: #4b5563;
+    }
+    .report-row .who { font-weight: 700; color: #374151; }
+    .report-row .type { color: var(--danger); font-weight: 600; }
+    .report-row .when { margin-left: auto; color: var(--muted); }
+    .report-row .desc { flex-basis: 100%; color: #6b7280; }
+    .q-content {
+      border-left: 3px solid #ddd2f7;
+      padding: 2px 0 2px 12px;
+      margin: 8px 0;
+      font-size: 14px;
+      overflow-wrap: anywhere;
+    }
+    .q-content img, .stem-figure img { max-width: 100%; height: auto; border-radius: 6px; margin-top: 6px; }
+    .q-content .choices-grid { margin-top: 4px; }
+    .q-empty { color: var(--muted); font-size: 12px; padding: 6px 0; }
+    .packages { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+    .packages .label { font-size: 12px; color: var(--muted); }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
+    .actions .hint { font-size: 12px; color: var(--muted); }
+    .empty {
+      background: var(--panel);
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      padding: 26px 16px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 22px;
+      transform: translateX(-50%);
+      background: #1f2937;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      max-width: min(760px, calc(100vw - 32px));
+      white-space: pre-wrap;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.25);
+      z-index: 50;
+      display: none;
+    }
+    .toast.show { display: block; }
+    .toast.error { background: #b42318; }
+    .toast.ok { background: #067647; }
+    .loading { opacity: 0.6; pointer-events: none; }
+    @media (max-width: 640px) {
+      header { padding: 12px 14px; }
+      .wrap { padding: 12px 10px 72px; }
+      .stat b { font-size: 19px; }
+      .actions button { flex: 1 1 auto; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1><i class="fa-solid fa-triangle-exclamation" aria-hidden="true" style="color:#b54708"></i> 报错题处理</h1>
+    <div class="links">
+      <a href="/" target="_blank" rel="noopener">题库首页</a>
+      <a href="/image-review" target="_blank" rel="noopener">格式问题处理</a>
+      <a href="/game-admin" target="_blank" rel="noopener">闯关管理</a>
+    </div>
+  </header>
+  <div class="wrap">
+    <div class="toolbar">
+      <label for="statusFilter">显示</label>
+      <select id="statusFilter">
+        <option value="open" selected>待处理</option>
+        <option value="all">全部报错</option>
+        <option value="fixed">已修复</option>
+        <option value="dismissed">已忽略</option>
+      </select>
+      <span class="spacer"></span>
+      <button type="button" id="refreshBtn" class="ghost"><i class="fa-solid fa-rotate" aria-hidden="true"></i> 刷新</button>
+    </div>
+
+    <div class="summary" id="summary"></div>
+
+    <div id="sections">
+      <div class="empty">正在读取报错…</div>
+    </div>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="/static/lib/katex/katex.min.js"></script>
+  <script src="/static/js/katex-math-guard.js"></script>
+  
+  
+  <script src="/static/lib/dompurify/purify.min.js"></script>
+  <script src="/static/js/question-render.js"></script>
+  <script>
+    'use strict';
+    var REPORT_STATE = { status: 'open', data: null, busy: false };
+    var SOURCE_ORDER = ['handout', 'dungeon', 'roaming'];
+    var SOURCE_ICONS = { handout: 'fa-book-open', dungeon: 'fa-gamepad', roaming: 'fa-dice' };
+    var SOURCE_CLASS = { handout: 'handout', dungeon: 'dungeon', roaming: 'roaming' };
+
+    function reportToken() { return window.__localToken || ''; }
+
+    async function reportApi(path, options) {
+      var init = options || {};
+      var headers = Object.assign({ 'X-Local-Token': reportToken() }, init.headers || {});
+      var response = await fetch(path, Object.assign({}, init, { headers: headers }));
+      if (!response.ok) {
+        var message = '请求失败（' + response.status + '）';
+        try {
+          var payload = await response.json();
+          if (payload && payload.detail) {
+            message = typeof payload.detail === 'string' ? payload.detail : JSON.stringify(payload.detail);
+          }
+        } catch (error) { /* 保留默认提示 */ }
+        throw new Error(message);
+      }
+      return response;
+    }
+
+    function esc(value) {
+      return String(value === null || value === undefined ? '' : value)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function showToast(message, tone) {
+      var node = document.getElementById('toast');
+      node.textContent = String(message || '');
+      node.className = 'toast show' + (tone ? ' ' + tone : '');
+      window.clearTimeout(showToast._timer);
+      showToast._timer = window.setTimeout(function () {
+        node.className = 'toast';
+      }, tone === 'error' ? 9000 : 6000);
+    }
+
+    function imageUrl(path) {
+      var value = String(path || '').trim();
+      if (!value) return '';
+      if (/^https?:/i.test(value) || value.charAt(0) === '/') return value;
+      if (value.indexOf('static/') === 0) return '/' + value;
+      return '/static/uploads/' + value.replace(/^\.?\//, '');
+    }
+
+    function renderMath(node) {
+      if (!window.renderWorkbenchMath) return;
+      try {
+        window.renderWorkbenchMath(node, {
+          delimiters: [
+            { left: '$$', right: '$$', display: true },
+            { left: '$', right: '$', display: false },
+            { left: '\\(', right: '\\)', display: false },
+            { left: '\\[', right: '\\]', display: true }
+          ],
+          throwOnError: false
+        });
+      } catch (error) { /* 公式渲染失败保留原文 */ }
+    }
+
+    function renderQuestionContent(node, question) {
+      if (!node) return;
+      node.innerHTML = '';
+      if (!question) return;
+      var raw = String(question.content || '');
+      var html = '';
+      if (window.QuestionRender && typeof window.QuestionRender.parseMarkdownWithMath === 'function') {
+        try { html = window.QuestionRender.parseMarkdownWithMath(raw); } catch (error) { html = ''; }
+      }
+      if (!html && window.marked && typeof window.marked.parse === 'function') {
+        try { html = window.marked.parse(raw, { breaks: true, gfm: true }); } catch (error) { html = ''; }
+      }
+      if (!html) {
+        html = '<p>' + esc(raw).replace(/\n/g, '<br>') + '</p>';
+      }
+      if (window.DOMPurify && typeof window.DOMPurify.sanitize === 'function') {
+        html = window.DOMPurify.sanitize(html, { ADD_ATTR: ['style', 'target'] });
+      } else { html = esc(raw); }
+      node.innerHTML = html;
+      renderMath(node);
+      var images = Array.isArray(question.image_paths) ? question.image_paths : [];
+      images.forEach(function (path) {
+        var value = String(path || '').trim();
+        if (!value) return;
+        var name = value.split('/').pop();
+        if (name && raw.indexOf(name) !== -1) return;
+        var figure = document.createElement('div');
+        figure.className = 'stem-figure';
+        var image = document.createElement('img');
+        image.src = imageUrl(value);
+        image.alt = '题目配图';
+        image.loading = 'lazy';
+        figure.appendChild(image);
+        node.appendChild(figure);
+      });
+    }
+
+    function timeText(value) {
+      var text = String(value || '');
+      if (!text) return '';
+      var date = new Date(text);
+      if (isNaN(date.getTime())) return text.slice(0, 16);
+      var parts = text.slice(0, 10).split('-');
+      var hhmm = date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
+      return (parts[1] || '') + '-' + (parts[2] || '') + ' ' + hhmm;
+    }
+
+    function statusChip(report) {
+      var label = report.status_label || '';
+      if (!label) return '';
+      var tone = report.status === 'fixed' ? 'done' : (report.status === 'dismissed' ? '' : 'warn');
+      return '<span class="chip ' + esc(tone) + '">' + esc(label) + '</span>';
+    }
+
+    function reportRowHtml(report) {
+      var who = report.reporter ? report.reporter : (report.report_kind === 'game' ? '学生' : '老师');
+      var detail = report.source_detail || report.module_label || '';
+      var line = '<div class="report-row">' +
+        '<span class="who">' + esc(who) + '</span>' +
+        (detail ? '<span class="chip">' + esc(detail) + '</span>' : '') +
+        '<span class="type">' + esc(report.report_type_label || '问题') + '</span>' +
+        statusChip(report) +
+        '<span class="when">' + esc(timeText(report.created_at)) + '</span>' +
+        (report.context_label ? '<span class="desc">来源：' + esc(report.context_label) + '</span>' : '') +
+        (report.description ? '<span class="desc">说明：' + esc(report.description) + '</span>' : '') +
+        '</div>';
+      return line;
+    }
+
+    function packagesHtml(item) {
+      var packages = Array.isArray(item.packages) ? item.packages : [];
+      if (!item.sync_supported) {
+        return '<div class="packages"><span class="label">讲义报错改题只修题库；删题会顺带从线上题包里删掉（如果它在题包里）。</span></div>';
+      }
+      if (!packages.length) {
+        return '<div class="packages"><span class="label">线上题包里已经没有这道题。</span></div>';
+      }
+      var html = '<div class="packages"><span class="label">目前在线上题包里：</span>';
+      packages.forEach(function (entry) {
+        html += '<span class="chip ' + esc(SOURCE_CLASS.dungeon) + '">' + esc(entry.label) + '</span>';
+      });
+      html += '</div>';
+      return html;
+    }
+
+    function actionsHtml(item) {
+      var html = '<div class="actions">';
+      if (item.question_missing) {
+        html += '<button type="button" class="done" data-action="mark-fixed" data-source="' + esc(item.source) + '" data-qid="' + esc(item.question_id) + '">题库已无此题 · 标记已处理</button>';
+        html += '<button type="button" data-action="dismiss" data-source="' + esc(item.source) + '" data-qid="' + esc(item.question_id) + '">忽略</button>';
+        html += '</div>';
+        return html;
+      }
+      html += '<a class="chip qid" href="/?question=' + encodeURIComponent(item.question_id) + '" target="_blank" rel="noopener" title="在模块一编辑器里打开这道题"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> 打开题库编辑</a>';
+      if (item.sync_supported) {
+        html += '<button type="button" class="ghost" data-action="sync" data-source="' + esc(item.source) + '" data-qid="' + esc(item.question_id) + '"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> 已改好，同步到题包</button>';
+      }
+      html += '<button type="button" class="danger" data-action="delete" data-source="' + esc(item.source) + '" data-qid="' + esc(item.question_id) + '"><i class="fa-solid fa-trash-can" aria-hidden="true"></i> ' + (item.sync_supported ? '删除题目并同步题包' : '删除题目') + '</button>';
+      html += '<button type="button" class="done" data-action="mark-fixed" data-source="' + esc(item.source) + '" data-qid="' + esc(item.question_id) + '">标记已修复</button>';
+      html += '<button type="button" data-action="dismiss" data-source="' + esc(item.source) + '" data-qid="' + esc(item.question_id) + '">忽略</button>';
+      html += '</div>';
+      return html;
+    }
+
+    function cardHtml(item) {
+      var question = item.question;
+      var html = '<div class="card" data-source="' + esc(item.source) + '" data-qid="' + esc(item.question_id) + '">';
+      html += '<div class="card-head">';
+      html += '<span class="chip qid">#' + esc(item.question_id) + '</span>';
+      html += '<span class="chip ' + esc(SOURCE_CLASS[item.source]) + '"><i class="fa-solid ' + esc(SOURCE_ICONS[item.source] || 'fa-circle') + '" aria-hidden="true"></i> ' + esc(item.source_label) + '</span>';
+      if (question) {
+        if (question.question_type) html += '<span class="chip">' + esc(question.question_type) + '</span>';
+        if (question.difficulty) html += '<span class="chip">' + esc(question.difficulty) + '</span>';
+        if (question.category_knowledge) html += '<span class="chip">' + esc(question.category_knowledge) + '</span>';
+      } else {
+        html += '<span class="chip missing">题库里已没有这道题</span>';
+      }
+      html += '<span class="chip">' + esc(item.report_count) + ' 条报错</span>';
+      html += '</div>';
+      html += '<div class="reports">' + item.reports.map(reportRowHtml).join('') + '</div>';
+      html += '<div class="q-content" data-question-content></div>';
+      if (question && question.answer_markdown) {
+        html += '<details style="margin-top:4px"><summary style="cursor:pointer;font-size:12px;color:#6d28d9">查看答案与解析</summary><div class="q-content" data-answer-content></div></details>';
+      }
+      html += packagesHtml(item);
+      html += actionsHtml(item);
+      html += '</div>';
+      return html;
+    }
+
+    function renderSummary(summary) {
+      var node = document.getElementById('summary');
+      if (!node) return;
+      var by = (summary && summary.by_source) || {};
+      var cards = ['handout', 'dungeon', 'roaming'].map(function (source) {
+        var entry = by[source] || { label: source, question_count: 0, report_count: 0 };
+        return '<div class="stat"><b>' + esc(entry.question_count || 0) + '</b><span>' + esc(entry.label) + ' 待处理题</span><small>' + esc(entry.report_count || 0) + ' 条报错</small></div>';
+      });
+      cards.push('<div class="stat"><b>' + esc((summary && summary.question_count) || 0) + '</b><span>共 ' + esc((summary && summary.report_count) || 0) + ' 条报错</span><small>来源分类见下方</small></div>');
+      node.innerHTML = cards.join('');
+    }
+
+    function render() {
+      var host = document.getElementById('sections');
+      var data = REPORT_STATE.data;
+      if (!data) {
+        host.innerHTML = '<div class="empty">正在读取报错…</div>';
+        return;
+      }
+      renderSummary(data.summary);
+      var groups = Array.isArray(data.groups) ? data.groups : [];
+      var html = '';
+      groups.forEach(function (group) {
+        html += '<section class="source-section" data-source="' + esc(group.source) + '">';
+        html += '<div class="source-head"><h2><i class="fa-solid ' + esc(SOURCE_ICONS[group.source] || 'fa-circle') + '" aria-hidden="true"></i> ' + esc(group.label) + '</h2>';
+        html += '<span class="count">' + esc(group.question_count) + ' 道题 · ' + esc(group.report_count) + ' 条报错</span>';
+        html += '<span class="desc">' + esc(group.description || '') + '</span></div>';
+        if (!group.items.length) {
+          html += '<div class="empty">' + (REPORT_STATE.status === 'open' ? '没有待处理的报错。' : '没有符合条件的报错。') + '</div>';
+        } else {
+          html += group.items.map(cardHtml).join('');
+        }
+        html += '</section>';
+      });
+      host.innerHTML = html;
+      // 渲染公式 / 题图（DOM 插入后按 data 属性回填，避免把题干塞进字符串再解析）
+      groups.forEach(function (group) {
+        group.items.forEach(function (item) {
+          var card = host.querySelector('.card[data-source="' + item.source + '"][data-qid="' + item.question_id + '"]');
+          if (!card) return;
+          var content = card.querySelector('[data-question-content]');
+          renderQuestionContent(content, item.question);
+          var answer = card.querySelector('[data-answer-content]');
+          if (answer && item.question) {
+            renderQuestionContent(answer, { content: item.question.answer_markdown, image_paths: [] });
+          }
+        });
+      });
+    }
+
+    async function loadInbox() {
+      var select = document.getElementById('statusFilter');
+      REPORT_STATE.status = select ? select.value : 'open';
+      var host = document.getElementById('sections');
+      host.classList.add('loading');
+      try {
+        var response = await reportApi('/api/question-reports/inbox?status=' + encodeURIComponent(REPORT_STATE.status));
+        REPORT_STATE.data = await response.json();
+        render();
+      } catch (error) {
+        host.classList.remove('loading');
+        host.innerHTML = '<div class="empty">读取报错失败：' + esc(error.message) + '</div>';
+        showToast('读取报错失败：' + error.message, 'error');
+        return;
+      }
+      host.classList.remove('loading');
+    }
+
+    function busy(value) {
+      REPORT_STATE.busy = Boolean(value);
+      document.querySelectorAll('#sections button').forEach(function (button) {
+        button.disabled = REPORT_STATE.busy;
+      });
+    }
+
+    async function postJson(path, body) {
+      var response = await reportApi(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body || {})
+      });
+      return response.json();
+    }
+
+    async function markStatus(item, status) {
+      busy(true);
+      try {
+        var payload = await postJson('/api/question-reports/inbox/status', {
+          source: item.source,
+          question_id: item.question_id,
+          status: status
+        });
+        showToast(status === 'fixed' ? '已标记为已修复（' + (payload.changed || 0) + ' 条）' : '已忽略（' + (payload.changed || 0) + ' 条）', 'ok');
+        await loadInbox();
+      } catch (error) {
+        showToast('操作失败：' + error.message, 'error');
+      } finally {
+        busy(false);
+      }
+    }
+
+    async function deleteQuestion(item) {
+      var packages = Array.isArray(item.packages) ? item.packages : [];
+      var lines = ['确定从题库删除 #' + item.question_id + ' 吗？'];
+      if (item.sync_supported) {
+        lines.push(packages.length
+          ? '线上题包里也有这道题，会一起删掉：\n· ' + packages.map(function (entry) { return entry.label; }).join('\n· ')
+          : '线上题包目前没有这道题，只删题库。');
+      } else {
+        lines.push('这是讲义里的报错：改题只修题库；删除时如果它还出现在游戏题包里，也会一起删掉。');
+      }
+      if (!window.confirm(lines.join('\n\n'))) return;
+      busy(true);
+      try {
+        var payload = await postJson('/api/question-reports/inbox/delete-question', {
+          question_id: item.question_id,
+          reason: 'reported_question'
+        });
+        var result = Array.isArray(payload.lines) ? payload.lines : [];
+        showToast('已删除 #' + item.question_id + (result.length ? '\n' + result.join('\n') : ''), 'ok');
+        await loadInbox();
+      } catch (error) {
+        showToast('删除失败：' + error.message, 'error');
+      } finally {
+        busy(false);
+      }
+    }
+
+    async function syncQuestion(item) {
+      busy(true);
+      try {
+        var payload = await postJson('/api/question-reports/inbox/sync-question', { question_id: item.question_id });
+        var result = Array.isArray(payload.lines) ? payload.lines : [];
+        showToast('已把 #' + item.question_id + ' 的最新内容同步到题包' + (result.length ? '\n' + result.join('\n') : ''), 'ok');
+        await loadInbox();
+      } catch (error) {
+        showToast('同步失败：' + error.message, 'error');
+      } finally {
+        busy(false);
+      }
+    }
+
+    function findItem(source, questionId) {
+      var data = REPORT_STATE.data;
+      if (!data) return null;
+      var groups = data.groups || [];
+      for (var i = 0; i < groups.length; i += 1) {
+        if (groups[i].source !== source) continue;
+        var items = groups[i].items || [];
+        for (var j = 0; j < items.length; j += 1) {
+          if (String(items[j].question_id) === String(questionId)) return items[j];
+        }
+      }
+      return null;
+    }
+
+    document.addEventListener('click', function (event) {
+      var button = event.target.closest('button[data-action]');
+      if (!button || REPORT_STATE.busy) return;
+      var source = button.getAttribute('data-source');
+      var questionId = button.getAttribute('data-qid');
+      var action = button.getAttribute('data-action');
+      var item = findItem(source, questionId);
+      if (!item) return;
+      if (action === 'delete') deleteQuestion(item);
+      else if (action === 'sync') syncQuestion(item);
+      else if (action === 'mark-fixed') markStatus(item, 'fixed');
+      else if (action === 'dismiss') markStatus(item, 'dismissed');
+    });
+
+    document.getElementById('statusFilter').addEventListener('change', loadInbox);
+    document.getElementById('refreshBtn').addEventListener('click', loadInbox);
+    loadInbox();
+  </script>
+</body>
+</html>

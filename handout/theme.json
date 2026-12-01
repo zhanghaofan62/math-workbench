@@ -1,0 +1,73 @@
+{
+  "name": "theme-violet",
+  "label": "讲义紫色带",
+  "heading_style": "band",
+  "palette": {
+    "primary": "#8B5CF6",
+    "primary_dark": "#7C3AED",
+    "deep": "#6D28D9",
+    "accent": "#A78BFA",
+    "light": "#EDE9FE",
+    "lighter": "#F5F3FF",
+    "tint": "#FAF8FF",
+    "line": "#C4B5FD",
+    "line_soft": "#DDD6FE",
+    "hairline": "#E7E2F6",
+    "text": "#1F2937",
+    "text_soft": "#374151",
+    "muted": "#6B7280",
+    "faint": "#9CA3AF",
+    "rule": "#CBC2E8",
+    "white": "#FFFFFF"
+  },
+  "fonts": {
+    "heading": "Noto Sans CJK SC",
+    "body": "Noto Serif CJK SC",
+    "body_latin": "Liberation Serif",
+    "math": "Latin Modern Math"
+  },
+  "sizes": {
+    "cover_title": 26,
+    "cover_subtitle": 11.5,
+    "topics": 10.5,
+    "meta": 10.5,
+    "h1": 15,
+    "h2": 13.5,
+    "h3": 11.5,
+    "body": 11,
+    "option": 10.5,
+    "small": 8.5,
+    "tip": 10,
+    "answer": 10.5,
+    "note": 9.5
+  },
+  "spacing": {
+    "body_line": 396,
+    "body_after": 110,
+    "body_before": 0,
+    "h1_before": 360,
+    "h1_after": 200,
+    "h1_line": 520,
+    "h2_before": 300,
+    "h2_after": 120,
+    "h3_before": 200,
+    "h3_after": 90,
+    "h1_char_spacing": 40,
+    "work_line": 460
+  },
+  "heading_pill": {
+    "fill": "#8B5CF6",
+    "text": "#FFFFFF",
+    "pad_x_pt": 13.0,
+    "height_pt": 24.0,
+    "offset_bias_pt": 2.5
+  },
+  "margins_cm": {
+    "top": 2.1,
+    "bottom": 2.1,
+    "left": 2.4,
+    "right": 2.4,
+    "header": 1.0,
+    "footer": 0.9
+  }
+}

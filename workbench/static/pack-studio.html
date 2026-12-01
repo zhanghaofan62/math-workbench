@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<link rel="stylesheet" href="/static/css/local-base.css">
+<script src="/static/js/local-math.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>出题包 · 数学题库工作台</title>
+  <link rel="icon" href="/static/workbench-symbol.svg" type="image/svg+xml">
+  
+  
+  <link rel="stylesheet" href="/static/css/question-render.css">
+  <link rel="stylesheet" href="/static/css/pack-studio.css">
+  <script defer src="/static/lib/katex/katex.min.js"></script>
+  <script defer src="/static/js/katex-math-guard.js"></script>
+  
+  <script defer src="/static/lib/dompurify/purify.min.js"></script>
+  <script defer src="/static/js/question-render.js"></script>
+  <script defer src="/static/js/pack-studio.js"></script>
+</head>
+<body>
+  <header class="topbar"><div class="shell bar-inner">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"><i class="fa-solid fa-layer-group"></i></span>数学题库工作台</a>
+    <a class="back" href="/">返回工作台 <span aria-hidden="true">↗</span></a>
+  </div></header>
+  <main class="shell">
+    <div class="intro"><div><p class="kicker">教研工具 <span>/</span> 学科网题库</p><h1>出题包</h1><p class="sub">从题库找题，按难度分版。逐题核对后，交给模块二排版导出。</p></div><span class="boundary"><i class="fa-solid fa-lock" aria-hidden="true"></i> 仅建草稿，不发布给学生</span></div>
+    <noscript>请开启 JavaScript 以配置、生成和审核题包。</noscript>
+    <div id="notice" role="status" aria-live="polite" hidden></div>
+    <div class="layout">
+      <div class="workspace">
+        <form id="builder" class="panel" hidden>
+          <div class="panel-head"><div><p class="kicker">新建草稿</p><h2>设置出题要求</h2></div></div>
+          <fieldset id="form-fields">
+            <section class="form-section"><h3><span class="step">01</span> 检索范围</h3>
+              <label for="pack-title">题包名称</label><input id="pack-title" type="text" maxlength="100" placeholder="例如：八年级 · 一次函数分层练习">
+              <div class="label">学科网节点 <small>可选</small></div>
+              <div class="scope"><div><b id="scope-label">未限定节点</b><p class="hint" id="scope-note">可只填写下方的出题要求。</p></div><button type="button" id="clear-node" hidden>清除范围</button></div>
+              <details class="node-picker" id="node-picker"><summary>选择或搜索节点</summary><div class="picker-inner">
+                <label for="node-search">搜索完整路径</label><input id="node-search" type="search" placeholder="例如：函数 一次函数" autocomplete="off">
+                <p id="node-status" class="hint" role="status">正在载入学科网目录…</p><div id="node-browser"></div>
+              </div></details>
+              <label for="grade">适用年级 <small>可选，将写入出题要求</small></label>
+              <select id="grade"><option value="">不限年级</option><option>六年级</option><option>七年级</option><option>八年级</option><option>九年级</option><option>高一</option><option>高二</option><option>高三</option></select>
+              <label for="requirement">自定义出题要求 <small>可独立使用</small></label>
+              <textarea id="requirement" rows="3" maxlength="1000" placeholder="例如：给八年级找一次函数图像的读图题；要求从交点判断大小，不要只代入计算。"></textarea>
+              <p class="hint">至少选一个节点或填写要求。可写年级、题型、必备条件与排除项；同时填写时，在所选节点内查找。</p>
+            </section>
+            <section class="form-section"><h3><span class="step">02</span> 题型与版本</h3>
+              <fieldset class="mode"><legend>题目范围</legend>
+                <label><input type="radio" name="pool-mode" value="mixed" checked><span><b>混合题型</b><small>包括解答题</small></span></label>
+                <label><input type="radio" name="pool-mode" value="game"><span><b>仅闯关适用</b><small>筛选可用于闯关的题</small></span></label>
+              </fieldset>
+              <div class="section-line"><div><b>分版目标</b><p class="hint">各版题目不重复；不足会标出缺口，不用其他档位凑数。</p></div><button id="add-version" type="button">＋ 添加版本</button></div>
+              <div id="versions-input"></div><p class="hint" id="target-summary" role="status"></p>
+            </section>
+            <div class="form-footer"><span class="hint">生成后可关闭页面，稍后在最近草稿继续。</span><button id="generate" type="submit" class="primary">生成题包草稿 <span aria-hidden="true">→</span></button></div>
+          </fieldset>
+        </form>
+        <section class="panel" id="draft-view" aria-label="草稿审核" hidden></section>
+      </div>
+      <aside><details class="panel recent" id="recent-panel" open><summary><span><i class="fa-regular fa-folder-open" aria-hidden="true"></i> 最近草稿</span></summary><div class="recent-body"><a class="button soft" href="/pack-studio">＋ 新建题包</a><div id="recent-list"><p class="hint">正在读取草稿…</p></div></div></details></aside>
+    </div>
+  </main>
+  <dialog id="pool-dialog" aria-labelledby="pool-title"><div class="dialog-head"><div><p class="kicker">草稿候选池</p><h2 id="pool-title"></h2></div><button id="close-pool" type="button">关闭</button></div><div id="pool-controls"></div><div id="pool-list" class="dialog-list"></div></dialog>
+</body>
+</html>

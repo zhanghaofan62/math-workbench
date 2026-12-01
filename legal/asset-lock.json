@@ -1,0 +1,66 @@
+[
+  {
+    "package": "katex",
+    "version": "0.19.1",
+    "upstream": "https://registry.npmjs.org/katex/-/katex-0.19.1.tgz",
+    "integrity": "sha512-jG8uKntjSEcm2EpQOh0XturpPuuC9r3Sq5HLHdsFdWZT27E672SF19QEi+of0/YeOy15lDgRhKvr5614uRrEfA==",
+    "files": {
+      "workbench/static/lib/katex/katex.min.js": {
+        "member": "package/dist/katex.min.js",
+        "sha256": "fa140498b8cfc8302cbe5e7cb1bdbc1f952bc38b3fa258ede09e73edbf9a74bc",
+        "bytes": 273081
+      },
+      "legal/licenses/katex-MIT.txt": {
+        "member": "package/LICENSE",
+        "sha256": "766ccc1f306c885aa45542a9846bbd0a505b27a0374f146778171c2254ce18e3",
+        "bytes": 1107
+      }
+    }
+  },
+  {
+    "package": "dompurify",
+    "version": "3.5.0",
+    "upstream": "https://registry.npmjs.org/dompurify/-/dompurify-3.5.0.tgz",
+    "integrity": "sha512-LYC0ZkE8P1V42JsRYTwMdme/2ET8SpOc5AA2eOFjP/IadvRd2fwiT4TVz5vkfy0XUx12aS2UaRkTnfVPNOv9vw==",
+    "files": {
+      "workbench/static/lib/dompurify/purify.min.js": {
+        "member": "package/dist/purify.min.js",
+        "sha256": "f69a46022ab1f53e969c8ebbca98172c8995785a9b3be72ea4a12d25b1a1bf67",
+        "bytes": 30839
+      },
+      "legal/licenses/dompurify-Apache-2.0.txt": {
+        "member": "package/LICENSE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "bytes": 11358
+      },
+      "legal/licenses/dompurify-MPL-2.0.txt": {
+        "member": "package/LICENSE-MPL",
+        "sha256": "fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85",
+        "bytes": 16726
+      }
+    }
+  },
+  {
+    "package": "@babel/helpers",
+    "version": "7.29.7",
+    "upstream": "https://registry.npmjs.org/@babel/helpers/-/helpers-7.29.7.tgz",
+    "integrity": "sha512-1k2lAGRMfHTcwuNYcCNUmaUffmQv8KWMfh2iJUUeRlwlwH4FdNG7mfPI10NPfLHJFThE4Tyr4mv7kTNZOiPuBg==",
+    "files": {
+      "legal/licenses/babel-helpers-MIT.txt": {
+        "member": "package/LICENSE",
+        "sha256": "4be9d87b56a306293223b490c0d0b245e9e94f39884147bf051a6c7b825aeb30",
+        "bytes": 1189
+      }
+    }
+  },
+  {
+    "license": "OFL-1.1",
+    "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/v3.26.0/text/OFL-1.1.txt",
+    "files": {
+      "legal/licenses/katex-glyphs-OFL-1.1.txt": {
+        "sha256": "8eea8287e5876b539670cadb82e99f9a7afddec6f6730811be1daf25d2e9bcfd",
+        "bytes": 4016
+      }
+    }
+  }
+]

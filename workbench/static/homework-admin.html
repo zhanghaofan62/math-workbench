@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<link rel="stylesheet" href="/static/css/local-base.css">
+<script src="/static/js/local-math.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>模块七 · 作业批改留档（归档） · 上海一模 / 每日作业</title>
+  <style>
+    :root { color-scheme: light; --line:#d9dde7; --muted:#667085; --brand:#7c3aed; --bg:#f8f6ff; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: #1f2937; font-family: "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 24px; background: #fff; border-bottom: 1px solid var(--line); }
+    header h1 { margin: 0; font-size: 18px; }
+    header a { color: var(--brand); text-decoration: none; font-size: 13px; }
+    .wrap { padding: 18px 24px 32px; }
+    .filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+    select, button, input { font: inherit; }
+    select { min-height: 34px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+    button { min-height: 34px; padding: 5px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; cursor: pointer; }
+    button.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+    button.small { min-height: 26px; padding: 2px 8px; font-size: 12px; }
+    button.danger { color: #b42318; border-color: #f3c4c0; background: #fff7f6; }
+    .layout { display: grid; grid-template-columns: minmax(420px, 1.05fr) minmax(520px, 1.6fr); gap: 14px; align-items: start; }
+    .panel { background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+    .panel-head h2 { margin: 0; font-size: 14px; }
+    .muted { color: var(--muted); font-size: 12px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid #edf0f5; text-align: left; font-size: 12px; vertical-align: top; }
+    th { background: #f8fafc; color: #475467; font-weight: 700; white-space: nowrap; }
+    tr.clickable { cursor: pointer; }
+    tr.clickable:hover { background: #f5f8ff; }
+    .pill { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px; border: 1px solid #d0d5dd; background: #f9fafb; white-space: nowrap; }
+    .pill.completed { color: #067647; border-color: #abefc6; background: #ecfdf3; }
+    .pill.failed { color: #b42318; border-color: #fecdca; background: #fffbfa; }
+    .pill.grading, .pill.validating, .pill.queued { color: #7c3aed; border-color: #b2ddff; background: #eff8ff; }
+    .detail { padding: 14px; }
+    .detail-empty { padding: 40px 18px; text-align: center; color: var(--muted); font-size: 13px; }
+    .detail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 4px 0 12px; }
+    .detail-actions .muted { font-size: 11px; }
+    a.small { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+    .detail-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .detail-head h2 { margin: 0; font-size: 15px; }
+    .stats { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+    .stat { min-width: 78px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fbfcff; }
+    .stat b { display: block; font-size: 18px; }
+    .stat span { font-size: 11px; color: var(--muted); }
+    .images { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0 14px; }
+    .images figure { margin: 0; }
+    .images figcaption { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .images img { width: 100%; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+    .originals { margin: 4px 0 16px; padding-top: 12px; border-top: 1px dashed var(--line); }
+    .originals-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px; margin-bottom: 8px; }
+    .originals-head h3 { margin: 0; font-size: 13px; }
+    .originals-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+    .originals-grid figure { margin: 0; }
+    .originals-grid figcaption { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .originals-grid img { width: 100%; max-height: 320px; object-fit: contain; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+    .originals-empty { padding: 12px; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); font-size: 12px; }
+    .items { max-height: 560px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+    .items table { min-width: 520px; }
+    .verdict-correct { color: #067647; font-weight: 700; }
+    .verdict-wrong { color: #b42318; font-weight: 700; }
+    .verdict-unreadable { color: #b54708; font-weight: 700; }
+    .verdict-ignored { color: #667085; font-weight: 700; }
+    .row-actions { display: flex; gap: 4px; flex-wrap: wrap; }
+    .row-note { margin-top:3px; font-size:11.5px; line-height:1.5; color:#b54708; }
+    .note { margin-top: 8px; font-size: 12px; color: var(--muted); }
+    .env-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 24px; background: #fff7e6; border-bottom: 1px solid #f0c36b; color: #7a4a00; font-size: 12px; line-height: 1.4; }
+    .env-banner strong { font-weight: 800; }
+    .env-banner a { color: #7c3aed; font-weight: 800; text-decoration: none; }
+    @media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } .images { grid-template-columns: 1fr; } }
+    @media (max-width: 720px) {
+      .env-banner { padding: 10px 14px; }
+      header { flex-wrap: wrap; padding: 12px 14px; gap: 8px; }
+      header h1 { font-size: 15px; line-height: 1.4; }
+      header > div { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; }
+      .wrap { padding: 12px 14px 28px; }
+      .panel { overflow-x: auto; }
+      .panel-head { min-width: 520px; }
+      table { min-width: 520px; }
+      .items table { min-width: 480px; }
+      .filters { gap: 6px; }
+    }
+  </style>
+</head>
+<body>
+<div id="envBanner" class="env-banner" hidden>
+  <span><strong>当前是本地题库（127.0.0.1）。</strong>学生扫码上传的数据在生产服务器，本地这里不会自动出现；可以点上方“从生产拉回数据”，或打开本地题库查看。</span>
+  <a href="/" target="_blank" rel="noopener">打开本地题库 →</a>
+</div>
+<header>
+  <h1>模块七 · 作业批改留档（归档） · 上海一模 / 每日作业</h1>
+  <div><a href="/written-homework">← 模块七：出题与批改</a>　<a href="/homework-wrong-book">学生错题本</a>　<a href="/">返回题库</a>　<a href="/game-admin">闯关管理</a></div>
+</header>
+<div class="wrap">
+  <div class="filters">
+    <select id="district"><option value="">全部区</option></select>
+    <select id="status">
+      <option value="">全部状态</option>
+      <option value="completed">已完成</option>
+      <option value="grading">批改中</option>
+      <option value="failed">失败</option>
+      <option value="reopened">已重开</option>
+    </select>
+    <button id="refresh" class="primary" type="button">刷新</button>
+    <button id="syncCloud" class="primary" type="button" hidden>从生产拉回数据</button>
+    <span id="listStatus" class="muted"></span>
+  </div>
+  <div class="layout">
+    <section class="panel">
+      <div class="panel-head"><h2>提交列表</h2><span class="muted">点击一行查看详情</span></div>
+      <div style="max-height: 720px; overflow:auto;">
+        <table>
+          <thead><tr><th>ID</th><th>学生</th><th>区</th><th>得分情况</th><th>状态</th><th>时间</th></tr></thead>
+          <tbody id="listBody"><tr><td colspan="6" class="muted">正在加载…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>提交详情</h2><span id="detailStatus" class="muted"></span></div>
+      <div id="detail" class="detail"><div class="detail-empty">从左侧选择一条提交。</div></div>
+    </section>
+  </div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const state = { districts: [], currentId: null, detail: null, timer: null };
+
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (ch) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[ch]));
+}
+
+function statusLabel(status) {
+  return ({queued:'排队', validating:'校验中', grading:'批改中', completed:'已完成', failed:'失败', reopened:'已重开'})[status] || status || '未知';
+}
+
+function verdictLabel(verdict) {
+  return ({correct:'正确', wrong:'错误', unreadable:'待确认', ignored:'忽略'})[verdict] || verdict || '未知';
+}
+
+async function api(url, options = {}) {
+  const headers = new Headers(options.headers || {});
+  if (window.__localToken) headers.set('X-Local-Token', window.__localToken);
+  const response = await fetch(url, {credentials: 'same-origin', ...options, headers});
+  const text = await response.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch (_) { data = {detail: text}; }
+  if (!response.ok) {
+    const detail = data && data.detail;
+    throw new Error(typeof detail === 'string' ? detail : (detail && detail.message) || `HTTP ${response.status}`);
+  }
+  return data;
+}
+
+async function loadConfig() {
+  const data = await api('/api/homework/config');
+  state.districts = data.districts || [];
+  const select = $('district');
+  select.innerHTML = '<option value="">全部区</option>' + state.districts.map((d) =>
+    `<option value="${esc(d.slug)}">${esc(d.name)}一模 · ${d.question_count} 题</option>`
+  ).join('');
+}
+
+async function loadList() {
+  const district = $('district').value;
+  const status = $('status').value;
+  $('listStatus').textContent = '正在加载…';
+  const params = new URLSearchParams();
+  if (district) params.set('district', district);
+  if (status) params.set('status', status);
+  const data = await api('/api/homework/submissions?' + params.toString());
+  const items = data.items || [];
+  $('listStatus').textContent = `共 ${items.length} 条`;
+  $('listBody').innerHTML = items.length ? items.map((item) => `
+    <tr class="clickable" data-id="${item.id}">
+      <td>#${item.id}</td>
+      <td>${esc(item.student_name || '')}</td>
+      <td>${esc(item.district_name || '')}</td>
+      <td>${item.status === 'completed' ? `${item.correct_count} 对 / ${item.wrong_count} 错 / ${item.total_count} 题` : '—'}</td>
+      <td><span class="pill ${esc(item.status)}">${esc(statusLabel(item.status))}</span></td>
+      <td>${esc((item.created_at || '').replace('T',' ').slice(0,16))}</td>
+    </tr>`).join('') : '<tr><td colspan="6" class="muted">暂无提交</td></tr>';
+  document.querySelectorAll('#listBody tr[data-id]').forEach((row) => {
+    row.addEventListener('click', () => openDetail(Number(row.dataset.id)));
+  });
+}
+
+function renderDetail(data) {
+  state.detail = data;
+  $('detailStatus').textContent = `#${data.id} · ${statusLabel(data.status)}`;
+  const items = data.result || [];
+  let detailTitle = String(data.district_name || '');
+  if (data.is_daily && data.student_name && detailTitle.startsWith(data.student_name + '的')) {
+    detailTitle = detailTitle.slice(String(data.student_name).length + 1);
+  }
+  const originals = Array.isArray(data.original_images) ? data.original_images : [];
+  const originalsHtml = originals.length
+    ? '<div class="originals-grid">' + originals.map((item, index) => {
+        const url = typeof item === 'string' ? item : (item && item.url) || '';
+        return '<figure><figcaption>试卷原稿 ' + (index + 1) + '</figcaption>'
+          + '<a href="' + esc(url) + '" target="_blank" rel="noopener">'
+          + '<img src="' + esc(url) + '" alt="试卷原稿 ' + (index + 1) + '" loading="lazy"></a></figure>';
+      }).join('') + '</div>'
+    : '<div class="originals-empty">本次提交没有上传试卷原稿（旧提交，或学生上传时未选择原稿）。</div>';
+  const rows = items.map((item) => {
+    const override = (data.overrides || {})[String(item.number)] || {};
+    const note = String(override.note || '').trim();
+    return `
+    <tr>
+      <td>${item.number}</td>
+      <td>${item.student_answer ? esc(item.student_answer) : '<span class="muted">（空）</span>'}${note ? `<div class="row-note">备注：${esc(note)}</div>` : ''}</td>
+      <td class="verdict-${esc(item.verdict)}">${esc(verdictLabel(item.verdict))}</td>
+      <td>
+        <div class="row-actions">
+          <button class="small" data-override="${item.number}" data-verdict="correct" type="button">改对</button>
+          <button class="small" data-override="${item.number}" data-verdict="wrong" type="button">改错</button>
+          <button class="small" data-override="${item.number}" data-verdict="unreadable" type="button">待确认</button>
+          <button class="small" data-override="${item.number}" data-verdict="ignored" type="button" title="忽略此题（如向量题），不计入总题数">忽略</button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+  $('detail').innerHTML = `
+    <div class="detail-head">
+      <h2>${esc(data.student_name || '')} · ${esc(detailTitle)}${data.is_daily ? '' : '一模'}</h2>
+      <span class="pill ${esc(data.status)}">${esc(statusLabel(data.status))}</span>
+      <button id="reopen" class="small danger" type="button">允许重交</button>
+      <a class="small" href="/homework-wrong-book?student_id=${encodeURIComponent(data.student_id)}">该生全部错题</a>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>${data.correct_count}</b><span>正确</span></div>
+      <div class="stat"><b>${data.wrong_count}</b><span>错误</span></div>
+      <div class="stat"><b>${data.total_count}</b><span>总题数</span></div>
+      <div class="stat"><b>${data.unreadable_count}</b><span>待确认</span></div>
+      <div class="stat"><b>${data.ignored_count || 0}</b><span>忽略</span></div>
+    </div>
+    <div class="detail-actions">
+      <button id="exportWrong" class="small primary" type="button" ${data.exportable_wrong_count ? '' : 'disabled'}>导出本次错题（教师版）</button>
+      <button id="exportWrongStudent" class="small" type="button" ${data.exportable_wrong_count ? '' : 'disabled'}>导出本次错题（学生版）</button>
+      <span class="muted">教师版含答案、解析和你写的逐题备注；学生版是空白重做卷，不印答案和批注</span>
+    </div>
+    ${data.error_message ? `<p class="note" style="color:#b42318">${esc(data.error_message)}</p>` : ''}
+    <div class="images">
+      <figure><figcaption>学生答题卡</figcaption><a href="${esc(data.image_url)}" target="_blank"><img src="${esc(data.image_url)}" alt="学生答题卡"></a></figure>
+      <figure><figcaption>教师答案卡（同版式）</figcaption><a href="${esc(data.key_image_url)}" target="_blank"><img src="${esc(data.key_image_url)}" alt="教师答案卡"></a></figure>
+    </div>
+    <div class="originals">
+      <div class="originals-head"><h3>试卷原稿</h3><span class="muted">共 ${originals.length} 张 · 仅人工查看，不参与 AI 判分</span></div>
+      ${originalsHtml}
+    </div>
+    <div class="items">
+      <table>
+        <thead><tr><th>题号</th><th>学生答案</th><th>判定</th><th>改判</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+    <p class="note">判定来自批改模块；待确认表示 AI 看不清或不确定；“忽略”用于向量题等不计入总题数的题目。改判会立即重算正确/错误/总题数，并保留记录。</p>`;
+  document.querySelectorAll('[data-override]').forEach((button) => {
+    button.addEventListener('click', () => overrideItem(Number(button.dataset.override), button.dataset.verdict));
+  });
+  $('reopen').addEventListener('click', reopenSubmission);
+  const exportWrong = $('exportWrong');
+  if (exportWrong) exportWrong.addEventListener('click', () => downloadSubmissionWrongWord(data.id, exportWrong, 'teacher'));
+  const exportWrongStudent = $('exportWrongStudent');
+  if (exportWrongStudent) exportWrongStudent.addEventListener('click', () => downloadSubmissionWrongWord(data.id, exportWrongStudent, 'student'));
+}
+
+async function downloadSubmissionWrongWord(id, button, version) {
+  button = button || $('exportWrong');
+  const exportVersion = version === 'student' ? 'student' : 'teacher';
+  const oldText = button.textContent;
+  button.disabled = true;
+  button.textContent = '正在生成…';
+  try {
+    const headers = window.__localToken ? {'X-Local-Token': window.__localToken} : {};
+    const response = await fetch(`/api/homework/submissions/${id}/wrong-export.docx?version=${exportVersion}`, {headers});
+    if (!response.ok) {
+      let detail = `HTTP ${response.status}`;
+      try { detail = (await response.json()).detail || detail; } catch (_) {}
+      throw new Error(detail);
+    }
+    const blob = await response.blob();
+    const disposition = response.headers.get('Content-Disposition') || '';
+    let filename = '错题.docx';
+    const utf8 = disposition.match(/filename\*=utf-8''([^;]+)/i);
+    if (utf8) filename = decodeURIComponent(utf8[1]);
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  } catch (error) {
+    window.alert(`导出失败：${error.message}`);
+  } finally {
+    button.disabled = false;
+    button.textContent = oldText;
+  }
+}
+
+async function openDetail(id) {
+  state.currentId = id;
+  $('detail').innerHTML = '<div class="detail-empty">正在加载…</div>';
+  try {
+    const data = await api(`/api/homework/submissions/${id}`);
+    renderDetail(data);
+  } catch (error) {
+    $('detail').innerHTML = `<div class="detail-empty">加载失败：${esc(error.message)}</div>`;
+  }
+}
+
+async function overrideItem(number, verdict) {
+  if (!state.currentId) return;
+  const overrides = (state.detail && state.detail.overrides) || {};
+  const existing = String((overrides[String(number)] || {}).note || '');
+  const entered = window.prompt('改判备注（可留空；导出错题时会印在教师版里）', existing);
+  if (entered === null) return;  // 点取消 = 这次不改，别把已经写好的备注顺手清掉
+  try {
+    const data = await api(`/api/homework/submissions/${state.currentId}/items/${number}`, {
+      method: 'PATCH',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({verdict, note: entered}),
+    });
+    renderDetail(data);
+    await loadList();
+  } catch (error) {
+    window.alert(`改判失败：${error.message}`);
+  }
+}
+
+async function reopenSubmission() {
+  if (!state.currentId) return;
+  if (!window.confirm('允许该学生重新提交这个区？原记录会保留。')) return;
+  try {
+    const data = await api(`/api/homework/submissions/${state.currentId}/reopen`, {method: 'POST'});
+    renderDetail(data);
+    await loadList();
+  } catch (error) {
+    window.alert(`重开失败：${error.message}`);
+  }
+}
+
+
+async function syncCloud() {
+  const button = $('syncCloud');
+  button.disabled = true;
+  button.textContent = '正在拉回…';
+  try {
+    const result = await api('/api/homework/sync-from-cloud', {method: 'POST'});
+    $('listStatus').textContent = `已拉回 ${result.imported || 0} 条，跳过 ${result.skipped || 0} 条`;
+    await loadList();
+  } catch (error) {
+    window.alert(`拉回失败：${error.message}`);
+  } finally {
+    button.disabled = false;
+    button.textContent = '从生产拉回数据';
+  }
+}
+async function refreshAll() {
+  try {
+    await loadList();
+    if (state.currentId && state.detail && ['queued','validating','grading'].includes(state.detail.status)) {
+      await openDetail(state.currentId);
+    }
+  } catch (error) {
+    $('listStatus').textContent = `加载失败：${error.message}`;
+  }
+}
+
+(async function init() {
+  if (['127.0.0.1', 'localhost', '::1'].includes(location.hostname)) {
+    $('envBanner').hidden = false;
+    $('syncCloud').hidden = false;
+  }
+  try {
+    await loadConfig();
+    await loadList();
+    state.timer = setInterval(refreshAll, 5000);
+    $('refresh').addEventListener('click', refreshAll);
+    $('syncCloud').addEventListener('click', syncCloud);
+    $('district').addEventListener('change', loadList);
+    $('status').addEventListener('change', loadList);
+    const initialId = new URLSearchParams(location.search).get('id');
+    if (initialId) await openDetail(Number(initialId));
+  } catch (error) {
+    $('listStatus').textContent = `初始化失败：${error.message}`;
+  }
+})();
+</script>
+</body>
+</html>
+
+
+
+

@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<link rel="stylesheet" href="/static/css/local-base.css">
+<script src="/static/js/local-math.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Word 讲义转换 · 模块六</title>
+<link rel="icon" type="image/svg+xml" href="/static/workbench-symbol.svg">
+
+<link rel="stylesheet" href="/static/css/question-render.css?v=20261105">
+<script src="/static/lib/katex/katex.min.js"></script>
+<script src="/static/js/katex-math-guard.js"></script>
+
+
+
+<link rel="stylesheet" href="/static/css/handout-mobile.css">
+<style>
+  :root { --brand: #8B5CF6; --brand-deep: #6D28D9; }
+  body { background: #F8F6FF; font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+  .brand-bg { background: var(--brand); }
+  .field { border: 1px solid #E2E8F0; border-radius: .5rem; padding: .45rem .7rem; font-size: .85rem; width: 100%; }
+  .field:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px rgba(139,92,246,.12); }
+  .card { background: #fff; border-radius: .75rem; box-shadow: 0 1px 2px rgba(15,23,42,.06); }
+  .drop { border: 2px dashed #DDD6FE; border-radius: .9rem; background: #FBFAFF; transition: all .15s; }
+  .drop.hover { border-color: var(--brand); background: #F5F3FF; }
+  .q-card { border: 1px solid #E7E2F6; border-radius: .6rem; }
+  .q-card.dropped { opacity: .45; }
+  .q-head { background: #F5F3FF; border-bottom: 1px solid #EDE9FE; }
+  .q-preview .katex { font-size: 1em; }
+  .q-preview .katex-display { margin: .2rem 0; }
+  .q-preview img { max-height: 220px; max-width: 100%; border-radius: .35rem; }
+  .badge { font-size: .68rem; padding: .1rem .4rem; border-radius: 999px; }
+  .muted { color: #6B7280; }
+  .step-no { width: 1.5rem; height: 1.5rem; display: inline-flex; align-items: center; justify-content: center;
+             border-radius: 999px; background: var(--brand); color: #fff; font-size: .72rem; }
+  .toast { position: fixed; right: 1rem; bottom: 1rem; z-index: 60; max-width: 22rem; }
+  textarea.field { min-height: 4.5rem; resize: vertical; font-family: inherit; }
+</style>
+</head>
+<body class="min-h-screen">
+<header class="brand-bg text-white">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <i class="fas fa-file-word"></i>
+      <div>
+        <h1 class="text-base font-semibold">Word 讲义转换</h1>
+        <p class="text-xs text-violet-100">别的机构的 Word → 我的讲义格式（不录题、不进题库）</p>
+      </div>
+    </div>
+    <nav class="flex flex-wrap items-center gap-2 text-sm">
+      <a href="/handout-home" class="px-3 py-1.5 rounded-md bg-white/15 hover:bg-white/25">模块六 首页</a>
+      <a href="/handout-intake" class="px-3 py-1.5 rounded-md bg-white/15 hover:bg-white/25">新建讲义</a>
+      <a href="/handout-library" class="px-3 py-1.5 rounded-md bg-white/15 hover:bg-white/25">讲义库</a>
+      <a href="/handout-lessons" class="px-3 py-1.5 rounded-md bg-white/15 hover:bg-white/25">讲义记录</a>
+    </nav>
+  </div>
+</header>
+
+<main class="max-w-6xl mx-auto px-4 sm:px-6 py-5 space-y-4">
+
+  <!-- ① 上传 -->
+  <section class="card p-4">
+    <div class="flex items-center gap-2 mb-3">
+      <span class="step-no">1</span>
+      <h2 class="text-sm font-semibold text-slate-700">把 Word 讲义拖进来</h2>
+      <span class="text-xs muted">支持 .docx（旧版 .doc 请先在 Word 里另存为 .docx）</span>
+    </div>
+    <div id="drop" class="drop p-6 text-center cursor-pointer">
+      <input id="fileInput" type="file" accept=".docx" class="hidden">
+      <i class="fas fa-cloud-upload-alt text-3xl text-violet-400"></i>
+      <p class="mt-2 text-sm text-slate-700">点这里选文件，或直接把 .docx 拖到这块区域</p>
+      <p class="mt-1 text-xs muted">公式（Word 公式编辑器）会转成 LaTeX，图片会按原位置保留</p>
+    </div>
+    <div id="parseState" class="mt-3 text-xs hidden"></div>
+  </section>
+
+  <!-- ② 校对 -->
+  <section id="reviewCard" class="card p-4 hidden">
+    <div class="flex items-center gap-2 mb-3">
+      <span class="step-no">2</span>
+      <h2 class="text-sm font-semibold text-slate-700">校对题单（切错的地方直接改）</h2>
+      <span id="parseSummary" class="text-xs muted"></span>
+    </div>
+    <div id="warnings" class="mb-3"></div>
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-3 mb-3">
+      <label class="text-xs muted">讲义标题
+        <input id="title" class="field mt-1" placeholder="默认取 Word 的文档标题">
+      </label>
+      <label class="text-xs muted">年级
+        <input id="grade" class="field mt-1" placeholder="如 九年级上">
+      </label>
+      <label class="text-xs muted">来源机构
+        <input id="org" class="field mt-1" placeholder="如 某某教育">
+      </label>
+      <label class="text-xs muted">程度
+        <select id="level" class="field mt-1">
+          <option value="level_1">容易</option>
+          <option value="level_2">较易</option>
+          <option value="level_3" selected>中等</option>
+          <option value="level_4">较难</option>
+          <option value="level_5">难</option>
+        </select>
+      </label>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+      <label class="text-xs muted">关联知识点（只用于检索，不进题库标签）
+        <input id="concepts" class="field mt-1" placeholder="多个用顿号分隔，如 锐角三角比、勾股定理">
+      </label>
+      <label class="text-xs muted flex items-center gap-2 mt-4 md:mt-5">
+        <input id="publish" type="checkbox" checked class="accent-violet-600">
+        <span class="text-xs text-slate-600">入库后直接发布为权威版本</span>
+      </label>
+      <div class="flex items-end gap-2">
+        <button id="btnSave" class="px-4 py-2 rounded-md bg-violet-600 hover:bg-violet-700 text-white text-sm">
+          <i class="fas fa-check mr-1"></i>入库并转成我的讲义
+        </button>
+        <button id="btnPreviewMd" class="px-3 py-2 rounded-md border border-violet-200 text-violet-700 text-sm">
+          看我的讲义格式
+        </button>
+      </div>
+    </div>
+    <div id="sections" class="space-y-4"></div>
+    <div id="mdPreview" class="hidden mt-4">
+      <h3 class="text-xs font-semibold text-slate-600 mb-2">我的讲义格式（Markdown 预览）</h3>
+      <pre id="mdBody" class="text-xs bg-slate-50 border border-slate-100 rounded-md p-3 whitespace-pre-wrap max-h-96 overflow-auto"></pre>
+    </div>
+  </section>
+
+  <!-- ③ 已入库 -->
+  <section class="card p-4">
+    <div class="flex items-center gap-2 mb-3">
+      <span class="step-no">3</span>
+      <h2 class="text-sm font-semibold text-slate-700 whitespace-nowrap">讲义文档库</h2>
+      <span id="libStats" class="text-xs muted"></span>
+      <input id="search" class="field ml-auto max-w-xs" placeholder="搜标题 / 机构 / 文件名 / 知识点">
+    </div>
+    <div id="library" class="space-y-2"></div>
+  </section>
+</main>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+const TOKEN = window.__localToken || '';
+const LEVEL_NAMES = { level_1: '容易', level_2: '较易', level_3: '中等', level_4: '较难', level_5: '难' };
+const STATUS_LABELS = { draft: '草稿', published: '权威版本', retired: '已被新版取代' };
+let DRAFT = null;   // 服务端切好的原始结果
+let SECTIONS = [];  // 可编辑的节 + 题
+
+function esc(v) {
+  return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+function toast(message, kind) {
+  const box = document.getElementById('toast');
+  box.className = 'toast px-4 py-3 rounded-lg shadow-lg text-sm text-white ' +
+    (kind === 'error' ? 'bg-rose-500' : kind === 'warn' ? 'bg-amber-500' : 'bg-slate-800');
+  box.textContent = message;
+  box.classList.remove('hidden');
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(() => box.classList.add('hidden'), kind === 'error' ? 6000 : 3200);
+}
+async function api(path, options) {
+  options = options || {};
+  const headers = Object.assign({ 'X-Local-Token': TOKEN }, options.headers || {});
+  if (options.body && !(options.body instanceof FormData)) headers['Content-Type'] = 'application/json';
+  const response = await fetch(path, Object.assign({}, options, { headers }));
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.detail || data.error || ('请求失败 ' + response.status));
+  return data;
+}
+// 题干里的 $...$ 用 KaTeX 渲染；先转义再做数学渲染，避免 XSS
+function renderMath(host) {
+  if (!host || !window.renderWorkbenchMath) return;
+  try {
+    renderWorkbenchMath(host, {
+      delimiters: [
+        { left: '$$', right: '$$', display: true },
+        { left: '$', right: '$', display: false },
+      ],
+      throwOnError: false,
+    });
+  } catch (error) { /* 渲染失败不影响校对 */ }
+}
+function textToHtml(text) {
+  return esc(text || '').replace(/!\[[^\]]*\]\(([^)]+)\)/g, '<img src="$1" alt="">').replace(/\n/g, '<br>');
+}
+
+/* ---------------- 上传与解析 ---------------- */
+const drop = document.getElementById('drop');
+const fileInput = document.getElementById('fileInput');
+drop.addEventListener('click', () => fileInput.click());
+['dragenter', 'dragover'].forEach(name => drop.addEventListener(name, event => {
+  event.preventDefault(); drop.classList.add('hover');
+}));
+['dragleave', 'drop'].forEach(name => drop.addEventListener(name, event => {
+  event.preventDefault(); drop.classList.remove('hover');
+}));
+drop.addEventListener('drop', event => {
+  const file = event.dataTransfer.files && event.dataTransfer.files[0];
+  if (file) upload(file);
+});
+fileInput.addEventListener('change', () => {
+  if (fileInput.files && fileInput.files[0]) upload(fileInput.files[0]);
+});
+
+async function upload(file) {
+  const state = document.getElementById('parseState');
+  state.classList.remove('hidden');
+  state.innerHTML = '<span class="text-violet-700"><i class="fas fa-spinner fa-spin mr-1"></i>正在读 Word、切题、提公式与配图…</span>';
+  const body = new FormData();
+  body.append('file', file);
+  try {
+    DRAFT = await api('/api/handout/doc/parse', { method: 'POST', body });
+    SECTIONS = DRAFT.sections || [];
+    document.getElementById('title').value = DRAFT.suggested_title || '';
+    document.getElementById('grade').value = '';
+    document.getElementById('org').value = '';
+    state.innerHTML = '<span class="text-emerald-600"><i class="fas fa-check mr-1"></i>' +
+      esc(DRAFT.source_file) + '：' + DRAFT.paragraphs + ' 段，切出 ' + DRAFT.section_count + ' 节 / ' +
+      DRAFT.question_count + ' 道题，配图 ' + DRAFT.images + ' 张</span>';
+    document.getElementById('reviewCard').classList.remove('hidden');
+    document.getElementById('parseSummary').textContent =
+      DRAFT.question_count + ' 道题 · ' + DRAFT.section_count + ' 节';
+    renderWarnings(DRAFT.warnings || []);
+    renderSections();
+    document.getElementById('mdPreview').classList.add('hidden');
+  } catch (error) {
+    state.innerHTML = '<span class="text-rose-600"><i class="fas fa-exclamation-circle mr-1"></i>' + esc(error.message) + '</span>';
+    toast(error.message, 'error');
+  }
+}
+
+function renderWarnings(warnings) {
+  const host = document.getElementById('warnings');
+  host.innerHTML = warnings.map(text =>
+    '<div class="text-xs bg-amber-50 text-amber-800 border border-amber-200 rounded-md px-3 py-2 mb-1">' +
+    esc(text) + '</div>').join('');
+}
+
+/* ---------------- 题单编辑 ---------------- */
+function field(value) { return esc(value == null ? '' : value); }
+
+function renderSections() {
+  const host = document.getElementById('sections');
+  host.innerHTML = '';
+  SECTIONS.forEach((section, sectionIndex) => {
+    const box = document.createElement('div');
+    box.className = 'border border-violet-100 rounded-lg p-3';
+    const head = document.createElement('div');
+    head.className = 'flex flex-wrap items-center gap-2 mb-2';
+    head.innerHTML =
+      '<input class="field max-w-sm" data-kind="section-title" data-s="' + sectionIndex + '" value="' + field(section.title) + '" placeholder="这一节的标题">' +
+      '<span class="badge bg-violet-100 text-violet-700">' + section.questions.length + ' 题</span>' +
+      '<button class="text-xs text-rose-500 hover:underline" data-action="remove-section" data-s="' + sectionIndex + '">删掉这一节</button>';
+    box.appendChild(head);
+    if (section.preamble) {
+      const pre = document.createElement('div');
+      pre.className = 'text-xs muted bg-slate-50 rounded-md px-2 py-1 mb-2';
+      pre.innerHTML = '节前说明：' + textToHtml(section.preamble);
+      box.appendChild(pre);
+    }
+    const list = document.createElement('div');
+    list.className = 'space-y-2';
+    section.questions.forEach((question, questionIndex) => {
+      list.appendChild(questionCard(question, sectionIndex, questionIndex));
+    });
+    box.appendChild(list);
+    host.appendChild(box);
+  });
+}
+
+function questionCard(question, s, q) {
+  const card = document.createElement('div');
+  card.className = 'q-card' + (question._dropped ? ' dropped' : '');
+  card.dataset.s = s; card.dataset.q = q;
+  const head = document.createElement('div');
+  head.className = 'q-head px-2 py-1.5 flex flex-wrap items-center gap-2 text-xs';
+  head.innerHTML =
+    '<input class="field max-w-[9rem] !py-1" data-kind="label" value="' + field(question.label) + '" placeholder="例1 / 变式1">' +
+    (question.answer ? '<span class="badge bg-emerald-50 text-emerald-700">有答案</span>' : '<span class="badge bg-amber-50 text-amber-700">没答案</span>') +
+    (question.analysis ? '<span class="badge bg-sky-50 text-sky-700">有解析</span>' : '') +
+    (question.images && question.images.length ? '<span class="badge bg-violet-50 text-violet-700">图 ' + question.images.length + '</span>' : '') +
+    (question.difficulty_hint ? '<span class="badge bg-slate-100 text-slate-600">难度 ' + esc(question.difficulty_hint) + '</span>' : '') +
+    '<button class="ml-auto text-rose-500 hover:underline"' + (question._dropped ? ' hidden' : '') + ' data-action="drop">不要这题</button>' +
+    '<button class="text-slate-500 hover:underline"' + (question._dropped ? '' : ' hidden') + ' data-action="restore">恢复</button>';
+  card.appendChild(head);
+  const body = document.createElement('div');
+  body.className = 'p-2 space-y-2';
+  body.innerHTML =
+    '<label class="block text-[11px] muted">题干（$…$ 里写公式；图片已按原位置保留）' +
+    '<textarea class="field mt-1" data-kind="stem" rows="3">' + field(question.stem) + '</textarea></label>' +
+    '<div class="q-preview bg-white border border-slate-100 rounded-md px-2 py-1 text-sm min-h-[1.6rem]"></div>' +
+    '<div class="grid grid-cols-1 md:grid-cols-2 gap-2">' +
+    '<label class="block text-[11px] muted">答案' +
+    '<textarea class="field mt-1" data-kind="answer" rows="2">' + field(question.answer) + '</textarea></label>' +
+    '<label class="block text-[11px] muted">解析' +
+    '<textarea class="field mt-1" data-kind="analysis" rows="2">' + field(question.analysis) + '</textarea></label>' +
+    '</div>';
+  card.appendChild(body);
+  const preview = body.querySelector('.q-preview');
+  const draw = () => {
+    preview.innerHTML = textToHtml(question.stem) || '<span class="muted">（空题干）</span>';
+    renderMath(preview);
+  };
+  draw();
+  card._redraw = draw;
+  card.addEventListener('input', event => {
+    const kind = event.target.dataset.kind;
+    if (!kind) return;
+    if (kind === 'section-title') {
+      SECTIONS[s].title = event.target.value;
+      return;
+    }
+    question[kind] = event.target.value;
+    if (kind === 'stem') draw();
+  });
+  card.addEventListener('click', event => {
+    const action = event.target.dataset.action;
+    if (!action) return;
+    if (action === 'drop') question._dropped = true;
+    if (action === 'restore') question._dropped = false;
+    renderSections();
+  });
+  return card;
+}
+
+document.getElementById('sections').addEventListener('click', event => {
+  if (event.target.dataset.action !== 'remove-section') return;
+  const index = Number(event.target.dataset.s);
+  const section = SECTIONS[index];
+  const count = section.questions.filter(item => !item._dropped).length;
+  if (!confirm('删掉「' + (section.title || '未命名节') + '」及其中 ' + count + ' 道题？')) return;
+  SECTIONS.splice(index, 1);
+  renderSections();
+});
+
+function collectSections() {
+  return SECTIONS.map(section => ({
+    title: section.title,
+    preamble: section.preamble || '',
+    kind: section.kind || 'section',
+    questions: section.questions.filter(question => !question._dropped).map(question => ({
+      label: question.label, stem: question.stem, answer: question.answer,
+      analysis: question.analysis, images: question.images || [],
+      difficulty_hint: question.difficulty_hint || '',
+    })),
+  })).filter(section => section.questions.length);
+}
+
+function collectPayload(status) {
+  return {
+    title: document.getElementById('title').value.trim(),
+    grade: document.getElementById('grade').value.trim(),
+    source_org: document.getElementById('org').value.trim(),
+    level_band: document.getElementById('level').value,
+    source_file: (DRAFT && DRAFT.source_file) || '',
+    raw_dir: (DRAFT && DRAFT.raw_dir) || '',
+    concept_names: document.getElementById('concepts').value.split(/[、,，;；\s]+/).filter(Boolean),
+    status: status,
+    sections: collectSections(),
+  };
+}
+
+/* ---------------- 看我的讲义格式 ---------------- */
+document.getElementById('btnPreviewMd').addEventListener('click', async () => {
+  const payload = collectPayload('draft');
+  if (!payload.sections.length) return toast('先保留至少一道题', 'warn');
+  if (!payload.title) return toast('讲义标题不能为空', 'warn');
+  try {
+    const saved = await api('/api/handout/doc/units', {
+      method: 'POST', body: JSON.stringify(Object.assign({}, payload, { status: 'draft' })),
+    });
+    const unitId = saved.units[0].unit_id;
+    const detail = await api('/api/handout/doc/units/' + unitId);
+    document.getElementById('mdPreview').classList.remove('hidden');
+    document.getElementById('mdBody').textContent = detail.markdown || '';
+    toast('已存成草稿 #' + unitId + '，看下面的 Markdown 预览');
+    loadLibrary();
+  } catch (error) { toast(error.message, 'error'); }
+});
+
+/* ---------------- 入库 ---------------- */
+document.getElementById('btnSave').addEventListener('click', async () => {
+  const publish = document.getElementById('publish').checked;
+  const payload = collectPayload(publish ? 'published' : 'draft');
+  if (!payload.sections.length) return toast('先保留至少一道题', 'warn');
+  if (!payload.title) return toast('讲义标题不能为空', 'warn');
+  const button = document.getElementById('btnSave');
+  button.disabled = true;
+  button.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>正在入库并转成讲义…';
+  try {
+    const saved = await api('/api/handout/doc/units', { method: 'POST', body: JSON.stringify(payload) });
+    const ids = saved.units.map(item => item.unit_id);
+    ids.forEach(id => api('/api/handout/doc/units/' + id + '/render', {
+      method: 'POST', body: JSON.stringify({ teacher: false }),
+    }).catch(() => {}));
+    toast((publish ? '已入库并发布为权威版本' : '已存为草稿') + '：' + ids.length + ' 节，正在转 Word');
+    await loadLibrary();
+    pollRender();
+  } catch (error) {
+    toast(error.message, 'error');
+  } finally {
+    button.disabled = false;
+    button.innerHTML = '<i class="fas fa-check mr-1"></i>入库并转成我的讲义';
+  }
+});
+
+/* ---------------- 文档库 ---------------- */
+let POLLING = false;
+async function loadLibrary() {
+  const keyword = document.getElementById('search').value.trim();
+  try {
+    const data = await api('/api/handout/doc/units?keyword=' + encodeURIComponent(keyword));
+    const stats = data.stats || {};
+    document.getElementById('libStats').textContent =
+      '权威版本 ' + (stats.published || 0) + ' · 草稿 ' + (stats.draft || 0) + ' · 共 ' + data.total_questions + ' 题';
+    const host = document.getElementById('library');
+    if (!data.items.length) {
+      host.innerHTML = '<p class="text-xs muted px-1 py-3">还没有导入过 Word 讲义。上传一份试试。</p>';
+      return;
+    }
+    host.innerHTML = data.items.map(item => libraryRow(item)).join('');
+  } catch (error) {
+    document.getElementById('library').innerHTML =
+      '<p class="text-xs text-rose-600 px-1 py-3">' + esc(error.message) + '</p>';
+  }
+}
+
+function libraryRow(item) {
+  const id = item.id;
+  const status = STATUS_LABELS[item.status] || item.status;
+  const statusClass = item.status === 'published' ? 'bg-emerald-100 text-emerald-700'
+    : item.status === 'draft' ? 'bg-violet-100 text-violet-700' : 'bg-slate-100 text-slate-500';
+  return '<div class="border border-slate-100 rounded-lg px-3 py-2" data-unit="' + id + '">' +
+    '<div class="flex flex-wrap items-center gap-2 text-sm">' +
+    '<span class="badge ' + statusClass + '">' + esc(status) + '</span>' +
+    '<span class="font-medium text-slate-800">' + esc(item.title) + '</span>' +
+    '<span class="text-xs muted">' + esc(item.level_name) + ' · ' + item.question_count + ' 题' +
+    (item.grade ? ' · ' + esc(item.grade) : '') +
+    (item.source_org ? ' · ' + esc(item.source_org) : '') + '</span>' +
+    '<span class="ml-auto flex flex-wrap items-center gap-2 text-xs">' +
+    '<a class="text-violet-700 hover:underline" href="/api/handout/doc/units/' + id + '/export?kind=student&fmt=docx">学生版 Word</a>' +
+    '<a class="text-violet-700 hover:underline" href="/api/handout/doc/units/' + id + '/export?kind=student&fmt=pdf">PDF</a>' +
+    '<a class="text-violet-700 hover:underline" href="/api/handout/doc/units/' + id + '/export?kind=teacher&fmt=docx">教师版</a>' +
+    '<button class="text-slate-600 hover:underline" data-action="lesson">出成讲义</button>' +
+    (item.status === 'published' ? '' : '<button class="text-emerald-700 hover:underline" data-action="publish">设为权威版本</button>') +
+    '<button class="text-rose-500 hover:underline" data-action="delete">删除</button>' +
+    '</span></div>' +
+    '<div class="text-[11px] muted mt-1">' + esc(item.source_file || '') +
+    (item.concept_names && item.concept_names.length ? ' · 知识点：' + esc(item.concept_names.join('、')) : '') +
+    ' · 更新 ' + esc(item.updated_at || '') + ' <span data-render="' + id + '"></span></div>' +
+    '</div>';
+}
+
+document.getElementById('library').addEventListener('click', async event => {
+  const action = event.target.dataset.action;
+  if (!action) return;
+  const unitId = Number(event.target.closest('[data-unit]').dataset.unit);
+  try {
+    if (action === 'publish') {
+      await api('/api/handout/doc/units/' + unitId + '/publish', { method: 'POST', body: '{}' });
+      toast('已发布为权威版本');
+      loadLibrary();
+    } else if (action === 'delete') {
+      if (!confirm('删除这份文档讲义？用它生成的讲义记录也会一起删除，题库里的题不受影响。')) return;
+      await api('/api/handout/doc/units/' + unitId, { method: 'DELETE' });
+      toast('已删除');
+      loadLibrary();
+    } else if (action === 'lesson') {
+      const data = await api('/api/handout/doc/lessons', {
+        method: 'POST', body: JSON.stringify({ unit_ids: [unitId] }),
+      });
+      toast('已生成讲义记录，正在打开备课台');
+      window.open(data.prep_url, '_blank');
+    }
+  } catch (error) { toast(error.message, 'error'); }
+});
+
+async function pollRender() {
+  if (POLLING) return;
+  POLLING = true;
+  let rounds = 0;
+  const timer = setInterval(async () => {
+    rounds += 1;
+    let active = 0;
+    for (const node of document.querySelectorAll('[data-render]')) {
+      const unitId = node.dataset.render;
+      try {
+        const state = await api('/api/handout/doc/units/' + unitId + '/render-status');
+        const result = state.student || {};
+        if (state.rendering) {
+          active += 1;
+          node.innerHTML = '<span class="text-violet-700"><i class="fas fa-spinner fa-spin mr-1"></i>转换中…</span>';
+        } else if (result.ok) {
+          node.innerHTML = '<span class="text-emerald-600">已转换 ' + (result.pages || 0) + ' 页</span>';
+        } else if (result.error) {
+          node.innerHTML = '<span class="text-rose-600">转换失败：' + esc(result.error.slice(0, 80)) + '</span>';
+        }
+      } catch (error) { /* 忽略轮询错误 */ }
+    }
+    if (!active || rounds > 60) {
+      clearInterval(timer);
+      POLLING = false;
+    }
+  }, 2000);
+}
+
+let searchTimer = null;
+document.getElementById('search').addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(loadLibrary, 300);
+});
+
+loadLibrary();
+</script>
+</body>
+</html>

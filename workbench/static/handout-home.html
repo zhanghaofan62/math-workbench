@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<link rel="stylesheet" href="/static/css/local-base.css">
+<script src="/static/js/local-math.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>模块六：讲义与备课</title>
+<link rel="icon" type="image/svg+xml" href="/static/workbench-symbol.svg">
+
+
+<link rel="stylesheet" href="/static/css/handout-mobile.css">
+<style>
+  :root { --brand: #8B5CF6; --brand-deep: #6D28D9; }
+  body { background: #F8F6FF; font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+  .brand-bg { background: var(--brand); }
+  .card { background: #fff; border-radius: .75rem; box-shadow: 0 1px 3px rgba(15,23,42,.06); transition: all .15s; }
+  .card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(139,92,246,.12); }
+</style>
+</head>
+<body class="min-h-screen">
+<header class="brand-bg text-white">
+  <div class="max-w-6xl mx-auto px-6 py-5 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <i class="fas fa-layer-group text-xl"></i>
+      <div>
+        <h1 class="text-lg font-semibold">模块六：讲义与备课</h1>
+        <p class="text-xs text-violet-100">知识点资产 → 生成讲义 → 备课台 → 课堂记录</p>
+      </div>
+    </div>
+    <a href="/" class="px-3 py-1.5 rounded-md bg-white/15 hover:bg-white/25 text-sm">题库首页</a>
+  </div>
+</header>
+
+<main class="max-w-6xl mx-auto px-6 py-6 space-y-6">
+  <section class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+    <a href="/handout-library" class="card p-5 block">
+      <div class="text-violet-600 text-xl mb-2"><i class="fas fa-table-cells-large"></i></div>
+      <h2 class="font-semibold text-slate-800">讲义库</h2>
+      <p class="text-xs text-slate-500 mt-1">按 K12 / 学科网 / 自定义大纲 × 难度查看已固化的讲义</p>
+    </a>
+    <a href="/finished-handouts" class="card p-5 block">
+      <div class="text-violet-600 text-xl mb-2"><i class="fas fa-box-archive"></i></div>
+      <h2 class="font-semibold text-slate-800">成品讲义（模块八）</h2>
+      <p class="text-xs text-slate-500 mt-1">按六上～九下归档的现成讲义与试卷，不对应知识点</p>
+    </a>
+    <a href="/handout-intake" class="card p-5 block">
+      <div class="text-violet-600 text-xl mb-2"><i class="fas fa-pen-to-square"></i></div>
+      <h2 class="font-semibold text-slate-800">新建讲义</h2>
+      <p class="text-xs text-slate-500 mt-1">选程度 + 知识点直接生成；学生名字导出时再选</p>
+    </a>
+    <a href="/handout-import" class="card p-5 block">
+      <div class="text-violet-600 text-xl mb-2"><i class="fas fa-file-word"></i></div>
+      <h2 class="font-semibold text-slate-800">Word 讲义转换</h2>
+      <p class="text-xs text-slate-500 mt-1">别的机构的 Word 直接改成我的讲义格式，不录题、不进题库</p>
+    </a>
+    <a href="/handout-polish" class="card p-5 block">
+      <div class="text-violet-600 text-xl mb-2"><i class="fas fa-gem"></i></div>
+      <h2 class="font-semibold text-slate-800">知识点打磨</h2>
+      <p class="text-xs text-slate-500 mt-1">改概念讲解、加减变式，发布成权威版本</p>
+    </a>
+    <a href="/handout-lessons" class="card p-5 block">
+      <div class="text-violet-600 text-xl mb-2"><i class="fas fa-book-open"></i></div>
+      <h2 class="font-semibold text-slate-800">讲义记录</h2>
+      <p class="text-xs text-slate-500 mt-1">所有生成过的讲义，可按学生/关键词查</p>
+    </a>
+    <a href="/handout-lessons" class="card p-5 block">
+      <div class="text-violet-600 text-xl mb-2"><i class="fas fa-user-graduate"></i></div>
+      <h2 class="font-semibold text-slate-800">学生档案</h2>
+      <p class="text-xs text-slate-500 mt-1">上过的讲义与课堂记录</p>
+    </a>
+  </section>
+
+  <section class="card p-5">
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="text-sm font-semibold text-slate-800">最近生成的讲义</h2>
+      <span class="text-xs text-slate-400">点「备课」直接进备课台，「删除」会连产物一起清掉</span>
+    </div>
+    <div id="lessons" class="space-y-2 text-sm text-slate-500">加载中…</div>
+    <p id="lessonsStatus" class="text-xs text-emerald-600 mt-2"></p>
+  </section>
+</main>
+
+<script>
+function esc(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+let LESSONS = [];
+
+function renderLessons() {
+  const box = document.getElementById('lessons');
+  if (!LESSONS.length) { box.innerHTML = '<p class="text-slate-400">还没有讲义</p>'; return; }
+  box.innerHTML = LESSONS.map(item =>
+    '<div class="flex items-start justify-between gap-4 border-b border-slate-100 pb-2">' +
+      '<div class="min-w-0 flex-1">' +
+        '<span class="text-slate-800">' + esc(item.student_name === '匿名' ? '未指定学生' : item.student_name) + '</span>' +
+        '<span class="text-slate-600 ml-2">' + esc(item.title) + '</span>' +
+        '<span class="text-xs text-slate-400 ml-2">' + esc(item.lesson_date) + ' · ' + esc(item.status) +
+          ' · ' + (item.page_count || 0) + ' 页</span>' +
+      '</div>' +
+      '<div class="flex items-center gap-3 text-xs shrink-0 whitespace-nowrap">' +
+        '<a class="text-violet-700 hover:underline" href="/handout-prep?lesson=' + item.id + '">备课</a>' +
+        '<a class="text-slate-600 hover:underline" href="/api/handout/lessons/' + item.id + '/package">打包</a>' +
+        (item.student_id ? '<a class="text-slate-500 hover:underline" href="/handout-student?student=' + item.student_id + '">档案</a>' : '') +
+        '<button type="button" class="text-red-600 hover:underline" data-delete="' + item.id + '">删除</button>' +
+      '</div>' +
+    '</div>').join('');
+  box.querySelectorAll('[data-delete]').forEach(function (button) {
+    button.addEventListener('click', function () { removeLesson(Number(button.dataset.delete)); });
+  });
+}
+
+async function removeLesson(id) {
+  const item = LESSONS.find(function (row) { return row.id === id; });
+  const label = item ? (item.student_name + ' · ' + item.title) : ('讲义 #' + id);
+  if (!confirm('彻底删除「' + label + '」？\n\n会一并删除：讲义记录、课堂笔记、以及生成出来的 Word / PDF 产物目录。\n删除后无法恢复。')) return;
+  const response = await fetch('/api/handout/lessons/' + id, {
+    method: 'DELETE',
+    headers: { 'X-Local-Token': window.__localToken || '' },
+  });
+  const data = await response.json().catch(function () { return {}; });
+  if (!response.ok) {
+    alert('删除失败：' + (data.detail || response.status));
+    return;
+  }
+  LESSONS = LESSONS.filter(function (row) { return row.id !== id; });
+  renderLessons();
+  const status = document.getElementById('lessonsStatus');
+  status.textContent = '已彻底删除「' + label + '」' +
+    (data.files_removed ? '，清理产物文件 ' + data.files_removed + ' 个' : '') +
+    (data.notes_deleted ? '，删除课堂笔记 ' + data.notes_deleted + ' 条' : '') + '。';
+}
+
+(async function init() {
+  try {
+    const response = await fetch('/api/handout/lessons');
+    const data = await response.json();
+    LESSONS = data.items || [];
+    renderLessons();
+  } catch (error) {
+    document.getElementById('lessons').textContent = '加载失败：' + error.message;
+  }
+})();
+</script>
+</body>
+</html>

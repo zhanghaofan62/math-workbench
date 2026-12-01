@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<link rel="stylesheet" href="/static/css/local-base.css">
+<script src="/static/js/local-math.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>作业错题本 · 2026 上海一模</title>
+  
+  
+  <style>
+    :root {
+      --bg: #f6f5fb;
+      --panel: #ffffff;
+      --border: #e4e1f0;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --brand: #6d28d9;
+      --brand-soft: #f2ecff;
+      --danger: #b42318;
+      --ok: #067647;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 14px;
+      line-height: 1.65;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      align-items: baseline;
+      justify-content: space-between;
+      padding: 14px 20px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    header h1 { margin: 0; font-size: 18px; letter-spacing: 0.02em; }
+    header .links { display: flex; gap: 14px; font-size: 13px; }
+    a { color: var(--brand); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 16px 16px 64px; }
+    .error {
+      margin: 0 0 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #fef3f2;
+      border: 1px solid #fecdca;
+      color: var(--danger);
+      font-size: 13px;
+      white-space: pre-wrap;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      padding: 12px 14px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 12px;
+    }
+    .toolbar label { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+    select {
+      min-width: 220px;
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      font: inherit;
+    }
+    #rangeSelect { min-width: 132px; }
+    .range-hint { color: var(--muted); font-size: 12px; }
+    button {
+      padding: 7px 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--text);
+      font: inherit;
+      cursor: pointer;
+    }
+    button:hover:not(:disabled) { border-color: var(--brand); color: var(--brand); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+    button.primary:hover:not(:disabled) { background: #5b21b6; color: #fff; }
+    button.danger { background: #fff5f4; border-color: #fecdca; color: var(--danger); }
+    button.danger:hover:not(:disabled) { background: #fee4e2; border-color: var(--danger); color: var(--danger); }
+    button.ghost { background: none; border-color: transparent; color: var(--muted); }
+    button.ghost:hover:not(:disabled) { border-color: var(--border); color: var(--brand); }
+    .wrong-pick {
+      flex: 0 0 auto;
+      width: 16px;
+      height: 16px;
+      margin: 0 2px 0 0;
+      accent-color: var(--brand);
+      cursor: pointer;
+    }
+    .status { color: var(--muted); font-size: 13px; }
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .stat {
+      padding: 12px 14px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      text-align: center;
+    }
+    .stat b { display: block; font-size: 22px; color: var(--brand); }
+    .stat span { color: var(--muted); font-size: 12px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .tab {
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      font-weight: 600;
+    }
+    .tab.active { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .tab.active:hover { color: #fff; }
+    .tab span {
+      display: inline-block;
+      min-width: 20px;
+      margin-left: 4px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.08);
+      font-size: 12px;
+    }
+    .panel-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .grow { flex: 1 1 auto; }
+    .group { margin-bottom: 18px; }
+    .group-head {
+      margin: 0 0 8px;
+      font-size: 14px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .group-count {
+      display: inline-block;
+      min-width: 20px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: var(--brand-soft);
+      color: var(--brand);
+      font-size: 12px;
+    }
+    .cards { display: grid; gap: 12px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .card.mastered { opacity: 0.82; }
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+    .card-index { font-size: 14px; }
+    .card-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: var(--muted);
+      padding: 0 2px;
+    }
+    .link-ok {
+      padding: 2px 8px;
+      border: none;
+      background: none;
+      color: var(--ok);
+      font-size: 12px;
+    }
+    .link-ok:hover { text-decoration: underline; color: var(--ok); }
+    .order-switch { display: inline-flex; gap: 0; }
+    .order-switch button {
+      padding: 4px 9px;
+      font-size: 12px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--muted);
+    }
+    .order-switch button:first-child { border-radius: 7px 0 0 7px; }
+    .order-switch button:last-child { border-radius: 0 7px 7px 0; border-left: none; }
+    .order-switch button.active { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
+    .card-meta { color: var(--muted); font-size: 12px; }
+    .card-link { font-size: 12px; margin-left: auto; }
+    .tag {
+      padding: 1px 8px;
+      border-radius: 999px;
+      background: var(--brand-soft);
+      color: var(--brand);
+      font-size: 12px;
+    }
+    .tag-ok { background: #ecfdf3; color: var(--ok); }
+    .link-danger {
+      margin-left: auto;
+      padding: 2px 8px;
+      border: none;
+      background: none;
+      color: var(--danger);
+      font-size: 12px;
+    }
+    .link-danger:hover { text-decoration: underline; color: var(--danger); }
+    .link-report {
+      padding: 2px 8px;
+      border: 1px solid #fecdca;
+      border-radius: 999px;
+      background: #fff5f4;
+      color: var(--danger);
+      font-size: 12px;
+    }
+    .link-report:hover:not(:disabled) { border-color: var(--danger); color: var(--danger); }
+    .link-report.reported { background: #fef3f2; border-color: #fda29b; font-weight: 600; }
+    .link-note {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 10px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: #fff;
+      color: var(--brand);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .link-note:hover:not(:disabled) { border-color: var(--brand); background: var(--brand-soft); color: var(--brand); }
+    .link-note[aria-expanded="true"] { border-color: var(--brand); background: var(--brand-soft); font-weight: 600; }
+    .link-note .fa-solid { font-size: 11px; }
+    .link-note-dot { width: 6px; height: 6px; border-radius: 999px; background: #dc2626; }
+    .link-note-dot[hidden] { display: none; }
+    .wrong-note-capture { min-width: 0; }
+    .wrong-note-host { margin-top: 2px; }
+    .wrong-note-host:empty { display: none; }
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(15, 23, 42, 0.45);
+    }
+    .modal-card {
+      width: 440px;
+      max-width: 100%;
+      max-height: 88vh;
+      overflow-y: auto;
+      padding: 18px;
+      border-radius: 14px;
+      background: var(--panel);
+      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25);
+    }
+    .modal-card h3 { margin: 0 0 4px; font-size: 16px; }
+    .modal-hint { margin: 0 0 12px; color: var(--muted); font-size: 12px; }
+    .modal-field { display: block; margin-bottom: 12px; font-size: 13px; font-weight: 600; }
+    .modal-field select, .modal-field textarea {
+      display: block;
+      width: 100%;
+      margin-top: 6px;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font: inherit;
+      font-weight: 400;
+      background: #fff;
+      color: var(--text);
+    }
+    .modal-field textarea { resize: vertical; min-height: 84px; }
+    .modal-note { color: var(--muted); font-size: 12px; font-weight: 400; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+    .answer-layout-options { display: grid; gap: 10px; }
+    .answer-layout-choice {
+      display: block;
+      width: 100%;
+      padding: 12px 14px;
+      text-align: left;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fbfaff;
+      line-height: 1.5;
+    }
+    .answer-layout-choice:hover:not(:disabled) { border-color: var(--brand); background: var(--brand-soft); }
+    .answer-layout-choice b { display: block; font-size: 14px; color: var(--brand); }
+    .answer-layout-choice span { display: block; color: var(--muted); font-size: 12px; }
+    [hidden] { display: none !important; }
+    .stem { font-size: 14px; overflow-x: auto; }
+    .stem p:first-child { margin-top: 0; }
+    .stem p:last-child { margin-bottom: 0; }
+    .stem img, .wrong-answer-body img, .homework-html img {
+      max-width: 100%;
+      height: auto;
+      vertical-align: middle;
+    }
+    .stem-figure { margin: 6px 0; }
+    .options {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px 18px;
+      margin-top: 8px;
+    }
+    .option { display: flex; gap: 8px; align-items: flex-start; }
+    .option-key { flex: 0 0 auto; font-weight: 700; color: var(--brand); }
+    .option-body { flex: 1 1 auto; overflow-x: auto; }
+    .option-body p { margin: 0; }
+    .card-kp { margin-top: 8px; color: var(--muted); font-size: 12px; }
+    .answers { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 6px; font-size: 13px; }
+    .answer-wrong { color: var(--danger); font-weight: 600; }
+    .answer-right { color: var(--ok); font-weight: 600; }
+    .answer-right p { display: inline; margin: 0; }
+    .answer-right .katex-display { display: inline-block; margin: 0; }
+    .wrong-answer { margin-top: 10px; }
+    .wrong-answer summary {
+      cursor: pointer;
+      color: var(--brand);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .wrong-answer-body {
+      margin-top: 6px;
+      padding: 10px 12px;
+      background: #faf9ff;
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      overflow-x: auto;
+    }
+    .detail-row + .detail-row { margin-top: 8px; }
+    .detail-body { margin-top: 2px; }
+    .detail-body p:first-child { margin-top: 0; }
+    .detail-body p:last-child { margin-bottom: 0; }
+    .empty { color: var(--muted); padding: 18px 4px; }
+    @media (max-width: 640px) {
+      .toolbar label { width: 100%; }
+      select { width: 100%; min-width: 0; }
+      .panel-actions button { flex: 1 1 auto; }
+      .options { grid-template-columns: 1fr; }
+    }
+    /* 从「新建讲义」跳过来挑错题：顶部提示 + 底部固定操作条 */
+    .pick-banner {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 12px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid #ddd6fe;
+      background: var(--brand-soft);
+      color: #4c1d95;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    #pickBar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 60;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 16px;
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      box-shadow: 0 -6px 18px rgba(31, 41, 55, 0.08);
+    }
+    #pickBar .pick-text { font-weight: 700; color: var(--brand); }
+    #pickBar .pick-hint { color: var(--muted); font-size: 12px; }
+    body.pick-mode .wrap { padding-bottom: 140px; }
+    body.pick-mode .panel-actions { display: none; }
+    /* 挑题时不允许删错题：删掉一条就少一道能带进讲义的题，回到讲义页也补不回来 */
+    body.pick-mode [data-delete-wrong],
+    body.pick-mode [data-delete-handout],
+    body.pick-mode [data-delete-homework],
+    body.pick-mode .link-danger { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>错题本</h1>
+    <div class="links">
+      <a href="/homework-admin">模块七 · 作业批改留档（归档）</a>
+      <a href="/written-homework">模块七 · 出题与批改</a>
+      <a href="/">返回题库</a>
+    </div>
+  </header>
+  <main class="wrap">
+    <div id="error" class="error" hidden></div>
+    <div id="pickBanner" class="pick-banner" hidden>
+      <i class="fa-solid fa-hand-pointer"></i>
+      <span>正在为「新建讲义」挑错题：勾选这次课上要重做的题（最多 12 道），然后点底部「选中并返回新建讲义」。</span>
+    </div>
+    <div class="toolbar">
+      <label for="studentSelect">学生
+        <select id="studentSelect">
+          <option value="">加载中…</option>
+        </select>
+      </label>
+      <label for="rangeSelect">时间
+        <select id="rangeSelect">
+          <option value="all">全部时间</option>
+          <option value="today">今天</option>
+          <option value="yesterday">昨天</option>
+          <option value="week">本周</option>
+          <option value="two_weeks">近两周</option>
+          <option value="month">近一月</option>
+        </select>
+      </label>
+      <span id="rangeHint" class="range-hint" hidden></span>
+      <button id="refresh" type="button">刷新</button>
+      <span id="status" class="status"></span>
+    </div>
+
+    <section id="summary" class="summary" hidden></section>
+
+    <div class="tabs" role="tablist" aria-label="错题来源">
+      <button id="tabGame" class="tab active" type="button" role="tab" aria-selected="true" data-tab="game">
+        闯关游戏错题 <span id="gameTabCount">0</span>
+      </button>
+      <button id="tabHomework" class="tab" type="button" role="tab" aria-selected="false" data-tab="homework">
+        作业批改错题 <span id="homeworkTabCount">0</span>
+      </button>
+      <button id="tabHandout" class="tab" type="button" role="tab" aria-selected="false" data-tab="handout">
+        课中讲义错题 <span id="handoutTabCount">0</span>
+      </button>
+    </div>
+
+    <section id="gamePanel" class="panel" aria-label="闯关游戏错题">
+      <div class="panel-actions">
+        <button id="importSelected" type="button">选入今日练习</button>
+        <button id="batchDeleteGame" class="danger" type="button" data-batch-delete="game" disabled>彻底删除选中</button>
+        <button id="selectAllGame" class="ghost" type="button" data-select-all="game" disabled>全选</button>
+        <button id="renumberGame" class="ghost" type="button" title="把题号压回 1、2、3…；只在准备重新印一轮时点">重新编号</button>
+        <span class="order-switch" role="group" aria-label="闯关错题排序">
+          <button type="button" data-game-order="number" title="按稳定题号，和导出/纸面顺序一致">按题号</button>
+          <button class="active" type="button" data-game-order="time" title="最新的错题在最上面，越往下时间越早（今天 / 昨天 / 更早）">按时间</button>
+        </span>
+        <span class="grow"></span>
+        <button id="exportGameStudent" type="button" data-export-source="game" data-export-version="student">学生版 Word</button>
+        <button id="exportGameTeacher" class="primary" type="button" data-export-source="game" data-export-version="teacher">教师版 Word</button>
+      </div>
+      <p class="range-hint" style="margin:-4px 0 10px">题号是稳定打印序号：标「已掌握」或「彻底删除」都不会改动其它题的号，纸上的题号永远对得上。要重新印一轮时才点「重新编号」。<br>勾选题目后，右侧「学生版 / 教师版 Word」只导出勾选的这几道；一道都不勾就是导出全部。</p>
+      <div id="gameItems"></div>
+    </section>
+
+    <section id="homeworkPanel" class="panel" aria-label="作业批改错题" hidden>
+      <div class="panel-actions">
+        <button id="batchDeleteHomework" class="danger" type="button" data-batch-delete="homework" disabled>删除选中</button>
+        <button id="selectAllHomework" class="ghost" type="button" data-select-all="homework" disabled>全选</button>
+        <span class="grow"></span>
+        <button id="exportHomeworkStudent" type="button" data-export-source="homework" data-export-version="student">学生版 Word</button>
+        <button id="exportHomeworkTeacher" class="primary" type="button" data-export-source="homework" data-export-version="teacher">教师版 Word</button>
+      </div>
+      <p class="range-hint" style="margin:-4px 0 10px">勾选题目后，右侧「学生版 / 教师版 Word」只导出勾选的这几道；一道都不勾就是导出全部。</p>
+      <div id="homeworkItems"></div>
+    </section>
+
+    <section id="handoutPanel" class="panel" aria-label="课中讲义错题" hidden>
+      <div class="panel-actions">
+        <button id="openHandoutPrep" type="button" class="handout-prep-link">打开讲义备课台</button>
+        <button id="batchDeleteHandout" class="danger" type="button" data-batch-delete="handout" disabled>删除选中</button>
+        <button id="selectAllHandout" class="ghost" type="button" data-select-all="handout" disabled>全选</button>
+        <span class="grow"></span>
+        <button id="exportHandoutStudent" type="button" data-export-source="handout" data-export-version="student">学生版 Word</button>
+        <button id="exportHandoutTeacher" class="primary" type="button" data-export-source="handout" data-export-version="teacher">教师版 Word</button>
+      </div>
+      <p class="range-hint" style="margin:-4px 0 10px">来自模块六备课台的「标错题」；在备课台点某道题的学生按钮，选择要记到谁的档案。<br>勾选题目后，右侧「学生版 / 教师版 Word」只导出勾选的这几道；一道都不勾就是导出全部。</p>
+      <div id="handoutItems"></div>
+    </section>
+  </main>
+
+  <div id="pickBar" hidden>
+    <span class="pick-text" id="pickText">已选 0 道</span>
+    <span class="pick-hint" id="pickHint"></span>
+    <button id="pickCancel" type="button" class="ghost">取消</button>
+    <button id="pickConfirm" type="button" class="primary" disabled>选中并返回新建讲义</button>
+  </div>
+
+  <div id="answerLayoutModal" class="modal-overlay" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="answerLayoutTitle">
+      <h3 id="answerLayoutTitle">教师版答案放在哪里？</h3>
+      <p class="modal-hint">只影响教师版 Word 的排版，学生版不受影响。</p>
+      <div class="answer-layout-options">
+        <button type="button" class="answer-layout-choice" data-answer-layout="inline">
+          <b>每题后</b>
+          <span>答案与解析紧跟在这道题下面（默认）</span>
+        </button>
+        <button type="button" class="answer-layout-choice" data-answer-layout="end">
+          <b>卷末集中</b>
+          <span>题目只留作答过程线，答案与解析统一排在最后一页</span>
+        </button>
+      </div>
+      <div class="modal-actions">
+        <button id="btnAnswerLayoutCancel" type="button">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="issueReportModal" class="modal-overlay" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="issueReportTitle">
+      <h3 id="issueReportTitle">题目报错</h3>
+      <p id="issueReportQuestion" class="modal-hint"></p>
+      <label class="modal-field">问题类型
+        <select id="issueReportType">
+          <option value="print_garbled">打印乱码</option>
+          <option value="print_missing">打印缺字/缺图</option>
+          <option value="formula_error">公式显示异常</option>
+          <option value="content_error">题目内容错误</option>
+          <option value="other">其他问题</option>
+        </select>
+      </label>
+      <label class="modal-field">补充说明（可选）
+        <textarea id="issueReportNote" rows="3" maxlength="2000"
+          placeholder="例如：Word 里根号变成方框，平板上显示正常"></textarea>
+      </label>
+      <p class="modal-note">报错会记录到题库模块一的「打印报错题」，修好后可在那里标记已修复。</p>
+      <div class="modal-actions">
+        <button id="btnIssueReportCancel" type="button">取消</button>
+        <button id="btnIssueReportSave" class="primary" type="button">提交报错</button>
+      </div>
+    </div>
+  </div>
+
+  
+  <script src="/static/lib/dompurify/purify.min.js"></script>
+  <script src="/static/lib/katex/katex.min.js"></script>
+  <script src="/static/js/katex-math-guard.js"></script>
+  
+  
+  <!-- 题目渲染唯一入口：公式先整段切给 KaTeX，公式外的 \textit / \begin{choices}
+       按语义渲染。错题本必须走它，否则 ${S}_{1} 会被 marked 当成强调吃掉。 -->
+  <script src="/static/js/question-render.js"></script>
+  <script src="/static/js/question-note.js?v=1.16.0"></script>
+  <script src="/static/js/wrong-book.js"></script>
+</body>
+</html>

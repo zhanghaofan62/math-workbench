@@ -1,0 +1,36 @@
+# Keep the reviewed source separate from every running copy.
+.env
+.env.*
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.DS_Store
+node_modules/
+
+# MathBank runtime data, credentials, uploads and exports (never commit).
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.log
+*.pem
+*.key
+.system_generated/
+local_token
+/workbench/data_backup/
+/workbench/static/uploads/
+/workbench/uploads/
+/workbench/exports/
+/lesson-output/
+/handout/out-basic/
+/handout/out-themed/
+/handout/demo.zip
+/handout/teacher-copy.docx
+
+# Use an explicit source inventory before committing; ignored names are not a privacy audit.

@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<link rel="stylesheet" href="/static/css/local-base.css">
+<script src="/static/js/local-math.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#f7f5ff">
+<title>成长记录</title>
+<!--
+  家长只读页：由后端在 <head>
+<link rel="stylesheet" href="/static/css/local-base.css">
+<script src="/static/js/local-math.js"></script> 之后注入 window.__growthShareToken（只含这一个学生的令牌）。
+  这个文件刻意做成**完全自包含**：CSS 与 JS 全部内联，不请求 /static 下任何资源——
+  公网只放行 /g/ 与 /api/public/growth-timeline/ 两条路径，多一个静态资源就等于多开一个洞。
+  页面只发一个请求（GET 公开只读接口），没有任何写入口、没有站内导航。
+-->
+<style>
+  :root {
+    --page: #f7f6fb;
+    --paper: #ffffff;
+    --ink: #1f2430;
+    --muted: #6f7684;
+    --line: #e8e5f2;
+    --brand: #6d28d9;
+    --brand-deep: #4c1d95;
+    --brand-soft: #f4f0ff;
+    --axis: #e2dcf7;
+    --heat-none: #cbd5e1;
+    --heat-low: #e05b5b;
+    --heat-warn: #e08a3c;
+    --heat-mid: #c9a227;
+    --heat-good: #4f9d78;
+    --heat-full: #2f8f5b;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { background: var(--page); }
+  body {
+    margin: 0; padding: 0 0 40px;
+    color: var(--ink); background: var(--page);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    font-size: 15px; line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { width: min(760px, 100%); margin: 0 auto; padding: 0 16px; }
+
+  /* 顶部：学生 + 成长记录标题 */
+  .hero {
+    padding: max(26px, env(safe-area-inset-top)) 0 22px;
+    background:
+      radial-gradient(120% 120% at 12% -10%, #ede7ff 0%, rgba(237,231,255,0) 58%),
+      radial-gradient(90% 90% at 100% 0%, #f6efe3 0%, rgba(246,239,227,0) 55%);
+  }
+  .hero-eyebrow {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 11.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
+    color: #8b7fb0;
+  }
+  .hero-eyebrow::before { content: ""; width: 22px; height: 1px; background: #c9bdf0; }
+  .hero h1 { margin: 10px 0 6px; font-size: 27px; line-height: 1.3; letter-spacing: -.01em; color: var(--brand-deep); font-weight: 800; }
+  .hero-sub { margin: 0; font-size: 12.5px; color: var(--muted); }
+
+  /* 总览卡 */
+  .overview {
+    margin-top: 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--paper);
+    box-shadow: 0 12px 30px rgba(76, 45, 140, .06); overflow: hidden;
+  }
+  .overview-top { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .metric { padding: 16px 14px; text-align: center; }
+  .metric + .metric { border-left: 1px solid var(--line); }
+  .metric-label { font-size: 10.5px; color: var(--muted); letter-spacing: .04em; }
+  .metric-value { margin-top: 4px; font-size: 23px; font-weight: 800; color: #3b0764; line-height: 1.2; }
+  .metric-value small { font-size: 11px; font-weight: 600; color: var(--muted); margin-left: 2px; }
+  .metric-value.none { font-size: 14px; color: #9aa3b2; font-weight: 600; }
+  .trend { border-top: 1px solid var(--line); padding: 12px 14px 14px; }
+  .trend-head { display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; color: var(--muted); margin-bottom: 6px; }
+  .trend svg { display: block; width: 100%; height: 62px; }
+  .star-trend { display: grid; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+  .star-row { display: grid; grid-template-columns: 62px minmax(0, 1fr) 34px; align-items: center; gap: 9px; }
+  .star-row span { font-size: 10.5px; color: var(--muted); }
+  .star-row b { font-size: 11px; font-weight: 800; color: #8a6f10; text-align: right; }
+  .star-row svg { height: 20px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; padding: 10px 14px 12px; border-top: 1px solid var(--line); background: #fcfbff; }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; font-size: 10px; color: var(--muted); }
+  .legend i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+  /* 时间线 */
+  .timeline { list-style: none; margin: 22px 0 0; padding: 0; position: relative; }
+  .timeline::before {
+    content: ""; position: absolute; left: 7px; top: 10px; bottom: 12px; width: 2px;
+    background: linear-gradient(180deg, #ddd4fb, #ece7fa 70%, rgba(236,231,250,0));
+    border-radius: 2px;
+  }
+  .node { position: relative; padding: 0 0 12px 30px; }
+  .dot {
+    position: absolute; left: 0; top: 20px; width: 16px; height: 16px; border-radius: 50%;
+    background: var(--paper); border: 3px solid var(--heat-none); box-shadow: 0 0 0 4px var(--page);
+  }
+  .dot.heat-low { border-color: var(--heat-low); }
+  .dot.heat-warn { border-color: var(--heat-warn); }
+  .dot.heat-mid { border-color: var(--heat-mid); }
+  .dot.heat-good { border-color: var(--heat-good); }
+  .dot.heat-full { border-color: var(--heat-full); }
+
+  .card {
+    border: 1px solid var(--line); border-radius: 16px; background: var(--paper); overflow: hidden;
+    box-shadow: 0 6px 18px rgba(76, 45, 140, .045);
+  }
+  .card.outlined { border-color: #ddd4fb; }
+  .sum {
+    display: grid; width: 100%; border: 0; background: transparent; text-align: left; cursor: pointer;
+    padding: 14px 15px; gap: 7px; align-items: center;
+    grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "date pct" "topic topic" "bar bar";
+  }
+  .row-date { grid-area: date; display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--muted); }
+  .seq { font-size: 10px; font-weight: 800; color: var(--brand); background: var(--brand-soft); border-radius: 999px; padding: 1px 7px; }
+  .pct { grid-area: pct; font-size: 13px; font-weight: 800; color: #4b5563; white-space: nowrap; }
+  .pct.none { font-size: 11px; font-weight: 600; color: #9aa3b2; }
+  .pct.heat-low { color: var(--heat-low); }
+  .pct.heat-warn { color: #a86b1d; }
+  .pct.heat-mid { color: #8a6f10; }
+  .pct.heat-good { color: #2f7a58; }
+  .pct.heat-full { color: var(--heat-full); }
+  .topic { grid-area: topic; font-size: 15px; font-weight: 700; line-height: 1.55; color: #23283a; overflow-wrap: anywhere; }
+  .bar { grid-area: bar; position: relative; height: 7px; border-radius: 5px; background: #eef0f6; overflow: hidden; }
+  .bar > i { position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: var(--heat-none); display: block; }
+  .bar > i.heat-low { background: var(--heat-low); }
+  .bar > i.heat-warn { background: var(--heat-warn); }
+  .bar > i.heat-mid { background: var(--heat-mid); }
+  .bar > i.heat-good { background: var(--heat-good); }
+  .bar > i.heat-full { background: var(--heat-full); }
+
+  .detail { border-top: 1px dashed var(--line); padding: 14px 15px 16px; display: grid; gap: 13px; }
+  .detail[hidden] { display: none; }
+  .block h4 {
+    margin: 0 0 5px; font-size: 10.5px; font-weight: 800; letter-spacing: .06em;
+    color: #7c3aed; text-transform: none;
+  }
+  .block p { margin: 0; font-size: 14px; line-height: 1.85; color: #3f4453; white-space: pre-line; overflow-wrap: anywhere; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .stars { color: #c48a1a; letter-spacing: 3px; font-size: 15px; line-height: 1.4; }
+  .stars .off { color: #e6e3f2; }
+  .rating-label { font-size: 10.5px; color: var(--muted); }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag {
+    border: 1px solid #e7e2f6; background: #f8f5ff; color: #5b21b6;
+    border-radius: 999px; padding: 3px 9px; font-size: 11.5px;
+  }
+  .tag.weak { border-color: #f3e2d8; background: #fff9f5; color: #9a4d34; }
+  .muted-line { font-size: 11.5px; color: #9aa3b2; }
+
+  /* 后三节课 */
+  .plan {
+    margin-top: 8px; padding: 16px; border: 1px solid #e6ddff; border-radius: 16px;
+    background: linear-gradient(180deg, #faf7ff, #ffffff);
+  }
+  .plan h3 { margin: 0; font-size: 13px; color: #5b21b6; display: flex; align-items: center; gap: 7px; }
+  .plan-note { margin: 5px 0 11px; font-size: 11px; color: var(--muted); }
+  .plan ol { counter-reset: p; list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+  .plan li {
+    counter-increment: p; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 9px;
+    padding: 9px 11px; background: #fff; border: 1px solid #f0edfa; border-radius: 10px;
+    font-size: 13px; line-height: 1.7; color: #403a52;
+  }
+  .plan li::before { content: counter(p, decimal-leading-zero); font-size: 10px; font-weight: 800; color: #8b5cf6; padding-top: 3px; }
+
+  .footer { margin-top: 26px; text-align: center; font-size: 11px; color: #9aa3b2; line-height: 1.9; }
+  .footer strong { color: #7a7290; font-weight: 600; }
+  .loading { padding: 60px 0; text-align: center; color: #9aa3b2; font-size: 13px; }
+  .error-box {
+    margin: 40px auto; padding: 22px; border: 1px solid #eddcdc; border-radius: 14px;
+    background: #fffafa; color: #8a3f3f; font-size: 13.5px; text-align: center; line-height: 1.9;
+  }
+  @media (max-width: 420px) {
+    .hero h1 { font-size: 23px; }
+    .metric-value { font-size: 20px; }
+    .pair { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div class="hero-eyebrow">成长记录</div>
+    <h1 id="studentName">正在打开…</h1>
+    <p class="hero-sub" id="studentMeta"></p>
+
+    <section class="overview" id="overview" hidden>
+      <div class="overview-top">
+        <div class="metric">
+          <div class="metric-label">累计课次</div>
+          <div class="metric-value" id="metricLessons">—</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">累计时长</div>
+          <div class="metric-value" id="metricHours">—</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">最近掌握度</div>
+          <div class="metric-value" id="metricMastery">—</div>
+        </div>
+      </div>
+      <div class="trend" id="trendBox" hidden>
+        <div class="trend-head"><span>掌握度变化</span><span id="trendRange"></span></div>
+        <div id="trendChart"></div>
+        <div class="star-trend" id="starTrend" hidden></div>
+      </div>
+      <div class="legend" id="legend"></div>
+    </section>
+  </header>
+
+  <main id="main">
+    <div class="loading">正在读取成长记录…</div>
+  </main>
+
+  <p class="footer">
+    <strong>本页面由老师为家长生成，仅提供查看。</strong><br>
+    如需调整课程安排或了解更详细的情况，请直接联系老师。
+  </p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var TOKEN = window.__growthShareToken || '';
+  var WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+  var HEAT_COLORS = {
+    none: '#cbd5e1', low: '#e05b5b', warn: '#e08a3c', mid: '#c9a227', good: '#4f9d78', full: '#2f8f5b'
+  };
+
+  function esc(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (char) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char];
+    });
+  }
+
+  function heatClass(level) {
+    return 'heat-' + (level || 'none');
+  }
+
+  function weekdayOf(dateText) {
+    var parts = String(dateText || '').split('-');
+    if (parts.length !== 3) return '';
+    var day = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    if (isNaN(day.getTime())) return '';
+    return WEEKDAYS[day.getDay()];
+  }
+
+  function stars(count) {
+    var filled = Math.max(0, Math.min(5, Number(count) || 0));
+    var html = '★'.repeat(filled);
+    if (filled < 5) html += '<span class="off">' + '☆'.repeat(5 - filled) + '</span>';
+    return '<span class="stars" aria-label="' + filled + ' 星">' + html + '</span>';
+  }
+
+  function tagList(items, weak) {
+    if (!items || !items.length) return '';
+    return '<div class="tags">' + items.map(function (item) {
+      return '<span class="tag' + (weak ? ' weak' : '') + '">' + esc(item) + '</span>';
+    }).join('') + '</div>';
+  }
+
+  /* 掌握度趋势：纯内联 SVG 折线，不引入任何图表库。 */
+  function trendSvg(trend) {
+    var points = (trend || []).filter(function (item) {
+      return item && item.mastery_percent != null;
+    });
+    if (points.length < 2) {
+      return '<p class="muted-line" style="margin:4px 0 0">掌握度会随着每次上课记录逐步累积，两节以上就能看到变化。</p>';
+    }
+    var width = 320, height = 62, padX = 6, padY = 8;
+    var stepX = (width - padX * 2) / (points.length - 1);
+    var coords = points.map(function (item, index) {
+      var value = Math.max(0, Math.min(100, Number(item.mastery_percent)));
+      return {
+        x: padX + stepX * index,
+        y: padY + (height - padY * 2) * (1 - value / 100),
+        value: value
+      };
+    });
+    var line = coords.map(function (point, index) {
+      return (index ? 'L' : 'M') + point.x.toFixed(1) + ' ' + point.y.toFixed(1);
+    }).join(' ');
+    var area = line + ' L' + coords[coords.length - 1].x.toFixed(1) + ' ' + (height - padY) +
+      ' L' + coords[0].x.toFixed(1) + ' ' + (height - padY) + ' Z';
+    var dots = coords.map(function (point) {
+      var color = HEAT_COLORS[point.value < 50 ? 'low' : point.value < 70 ? 'warn' : point.value < 90 ? 'mid' : point.value < 100 ? 'good' : 'full'];
+      return '<circle cx="' + point.x.toFixed(1) + '" cy="' + point.y.toFixed(1) + '" r="2.6" fill="' + color + '"></circle>';
+    }).join('');
+    return '<svg viewBox="0 0 ' + width + ' ' + height + '" preserveAspectRatio="none" role="img" aria-label="掌握度变化趋势">' +
+      '<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0%" stop-color="#8b5cf6" stop-opacity="0.22"></stop>' +
+      '<stop offset="100%" stop-color="#8b5cf6" stop-opacity="0"></stop></linearGradient></defs>' +
+      '<path d="' + area + '" fill="url(#g)"></path>' +
+      '<path d="' + line + '" fill="none" stroke="#7c3aed" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"></path>' +
+      dots + '</svg>';
+  }
+
+  /* 双星级趋势：两条极简 sparkline（0-5 星），看课堂表现与计算能力的变化。 */
+  function starSpark(values, color) {
+    var width = 240, height = 20, padX = 3, padY = 3;
+    var stepX = values.length > 1 ? (width - padX * 2) / (values.length - 1) : 0;
+    var points = values.map(function (value, index) {
+      var y = padY + (height - padY * 2) * (1 - Math.max(0, Math.min(5, value)) / 5);
+      return (padX + stepX * index).toFixed(1) + ',' + y.toFixed(1);
+    });
+    var last = values[values.length - 1];
+    return '<svg viewBox="0 0 ' + width + ' ' + height + '" preserveAspectRatio="none" aria-hidden="true">' +
+      '<polyline points="' + points.join(' ') + '" fill="none" stroke="' + color +
+      '" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"></polyline></svg>' +
+      '<b>' + last + '★</b>';
+  }
+
+  function renderStarTrend(trend) {
+    var box = document.getElementById('starTrend');
+    var calc = [], perf = [];
+    (trend || []).forEach(function (item) {
+      if (item.calculation_ability_stars) calc.push(Number(item.calculation_ability_stars));
+      if (item.classroom_performance_stars) perf.push(Number(item.classroom_performance_stars));
+    });
+    if (calc.length < 2 && perf.length < 2) { box.hidden = true; return; }
+    box.hidden = false;
+    var rows = [];
+    if (calc.length >= 2) {
+      rows.push('<div class="star-row"><span>计算能力</span>' + starSpark(calc, '#c48a1a') + '</div>');
+    }
+    if (perf.length >= 2) {
+      rows.push('<div class="star-row"><span>课堂表现</span>' + starSpark(perf, '#7c3aed') + '</div>');
+    }
+    box.innerHTML = rows.join('');
+  }
+
+  function renderNode(node) {
+    var heat = heatClass(node.heat_level);
+    var pctHtml = node.mastery_percent == null
+      ? '<span class="pct none">未录入</span>'
+      : '<span class="pct ' + heat + '">' + Number(node.mastery_percent) + '%</span>';
+    var width = node.mastery_percent == null ? 0 : Math.max(0, Math.min(100, Number(node.mastery_percent)));
+    var weekday = node.weekday || weekdayOf(node.lesson_date);
+    var detail = [];
+
+    if (node.parent_feedback) {
+      detail.push('<div class="block"><h4>本节课反馈</h4><p>' + esc(node.parent_feedback) + '</p></div>');
+    }
+    if (node.learning_status || node.classroom_performance) {
+      var parts = [];
+      if (node.learning_status) parts.push('<div class="block"><h4>学习状态</h4><p>' + esc(node.learning_status) + '</p></div>');
+      if (node.classroom_performance) parts.push('<div class="block"><h4>课堂表现</h4><p>' + esc(node.classroom_performance) + '</p></div>');
+      detail.push('<div class="pair">' + parts.join('') + '</div>');
+    }
+    if (node.calculation_ability_stars || node.classroom_performance_stars) {
+      detail.push('<div class="pair">' +
+        '<div class="block"><div class="rating-label">计算能力</div>' + stars(node.calculation_ability_stars) + '</div>' +
+        '<div class="block"><div class="rating-label">课堂表现</div>' + stars(node.classroom_performance_stars) + '</div>' +
+        '</div>');
+    }
+    if (node.focus_points && node.focus_points.length) {
+      detail.push('<div class="block"><h4>本节重点知识点</h4>' + tagList(node.focus_points, false) + '</div>');
+    }
+    if (node.weak_points && node.weak_points.length) {
+      detail.push('<div class="block"><h4>需要加强的知识点</h4>' + tagList(node.weak_points, true) + '</div>');
+    }
+    if (node.weak_question_types && node.weak_question_types.length) {
+      detail.push('<div class="block"><h4>需要加强的题型</h4>' + tagList(node.weak_question_types, true) + '</div>');
+    }
+    if (!detail.length) {
+      detail.push('<p class="muted-line">这节课老师还没有填写详细反馈。</p>');
+    }
+
+    return '<li class="node">' +
+      '<span class="dot ' + heat + '" aria-hidden="true"></span>' +
+      '<div class="card' + (heat === 'heat-none' ? '' : ' outlined') + '">' +
+        '<button type="button" class="sum" aria-expanded="false">' +
+          '<span class="row-date"><span class="seq">第 ' + Number(node.seq || 0) + ' 节</span>' +
+            esc(node.date_text) + (weekday ? ' · ' + weekday : '') + '</span>' +
+          pctHtml +
+          '<span class="topic">' + esc(node.topic) + '</span>' +
+          '<span class="bar"><i class="' + heat + '" style="width:' + width + '%"></i></span>' +
+        '</button>' +
+        '<div class="detail" hidden>' + detail.join('') + '</div>' +
+      '</div></li>';
+  }
+
+  function renderPlan(plan) {
+    var topics = (plan && plan.topics) || [];
+    if (!topics.length) return '';
+    return '<section class="plan"><h3>后三节课规划</h3>' +
+      '<p class="plan-note">接下来的课程内容安排（具体上课时间以和老师约定为准）。</p>' +
+      '<ol>' + topics.map(function (item) { return '<li>' + esc(item) + '</li>'; }).join('') + '</ol></section>';
+  }
+
+  function render(payload) {
+    var student = payload.student || {};
+    var summary = payload.summary || {};
+    document.title = (student.name || '学生') + ' · 成长记录';
+    document.getElementById('studentName').textContent = student.name || '成长记录';
+    document.getElementById('studentMeta').textContent =
+      [student.grade, student.class_name].filter(Boolean).join(' · ') || '';
+
+    var overview = document.getElementById('overview');
+    overview.hidden = false;
+
+    var latest = summary.latest_mastery;
+    document.getElementById('metricLessons').innerHTML =
+      Number(summary.lesson_count || 0) + '<small>节</small>';
+    document.getElementById('metricHours').innerHTML =
+      String(summary.total_hours_text || '0 小时').replace(' 小时', '') + '<small>小时</small>';
+    document.getElementById('metricMastery').innerHTML = latest == null
+      ? '<span class="none">未录入</span>'
+      : latest + '<small>%</small>';
+
+    var trend = payload.trend || [];
+    var withMastery = trend.filter(function (item) { return item.mastery_percent != null; });
+    if (withMastery.length >= 2) {
+      document.getElementById('trendBox').hidden = false;
+      document.getElementById('trendChart').innerHTML = trendSvg(trend);
+      document.getElementById('trendRange').textContent =
+        withMastery[0].date_text + ' → ' + withMastery[withMastery.length - 1].date_text;
+    }
+    renderStarTrend(trend);
+
+    document.getElementById('legend').innerHTML = (payload.heat_levels || []).filter(function (item) {
+      return item.level !== 'none';
+    }).map(function (item) {
+      return '<span><i style="background:' + (HEAT_COLORS[item.level] || '#cbd5e1') + '"></i>' + esc(item.label) + '</span>';
+    }).join('');
+
+    var nodes = payload.nodes || [];
+    var main = document.getElementById('main');
+    if (!nodes.length) {
+      main.innerHTML = '<div class="error-box" style="border-color:#e8e5f2;background:#fff;color:#6f7684">' +
+        '老师还没有录入这孩子的课堂记录，稍后再来看看吧。</div>';
+    } else {
+      main.innerHTML = '<ol class="timeline">' + nodes.map(renderNode).join('') + '</ol>' +
+        renderPlan(payload.next_plan);
+    }
+  }
+
+  function bindOnce() {
+    document.getElementById('main').addEventListener('click', function (event) {
+      var sum = event.target.closest ? event.target.closest('.sum') : null;
+      if (!sum) return;
+      var card = sum.parentNode;
+      var detail = card.querySelector('.detail');
+      var open = detail.hasAttribute('hidden');
+      if (open) {
+        detail.removeAttribute('hidden');
+        card.classList.add('open');
+      } else {
+        detail.setAttribute('hidden', '');
+        card.classList.remove('open');
+      }
+      sum.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+  }
+
+  function fail(message) {
+    document.getElementById('studentName').textContent = '打不开这个页面';
+    document.getElementById('studentMeta').textContent = '';
+    document.getElementById('main').innerHTML =
+      '<div class="error-box">' + esc(message) + '</div>';
+  }
+
+  if (!TOKEN) {
+    fail('链接不完整，请让老师重新发一次二维码。');
+    return;
+  }
+
+  fetch('/api/public/growth-timeline/' + encodeURIComponent(TOKEN), {
+    cache: 'no-store',
+    credentials: 'omit',
+    headers: { 'Accept': 'application/json' }
+  }).then(function (response) {
+    if (response.status === 404 || response.status === 403) {
+      throw new Error('这个链接已经失效了，请让老师重新生成二维码。');
+    }
+    if (!response.ok) {
+      throw new Error('暂时打不开（' + response.status + '），请稍后再试。');
+    }
+    return response.json();
+  }).then(function (payload) {
+    render(payload);
+    bindOnce();
+  }).catch(function (error) {
+    fail(error && error.message ? error.message : '网络不太稳定，请稍后再试。');
+  });
+})();
+</script>
+</body>
+</html>

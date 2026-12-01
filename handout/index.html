@@ -1,0 +1,50 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gtbU2QA331n+99kCSXKwJhfZr61Num04MsDqUHpDbTU='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>讲义编辑与打印</title><style>body{font:1rem/1.6 system-ui,sans-serif;max-width:58rem;margin:auto;padding:1rem;color:#25223b}textarea{display:block;box-sizing:border-box;width:100%;min-height:14rem;font:1rem/1.45 monospace}button,select{font:inherit;margin:.3rem;padding:.4rem}.editor{border:1px solid #bbb;padding:1rem}#output p{white-space:pre-wrap}.line{height:1.5em;border-bottom:1px solid #bbb}h2{break-after:avoid}@media print{.editor{display:none}body{margin:0;max-width:none}}</style></head><body><section class="editor"><h1>讲义编辑与打印</h1><p>仅在本页内存处理，不上传、不自动保存。修改原创示例后生成当前版本。要给学生发文件，用「下载当前讲义」；不要发送本编辑页，它含示例答案。</p><label for="material">讲义 JSON</label><textarea id="material" spellcheck="false">{
+  "title": "点阵设计：从小图到算式",
+  "questions": [
+    {"kind": "single_choice", "prompt": "给纸片上的 3 行圆点每行补 2 个。一共补了几个圆点？\\begin{choices}\\item 5\\item 6\\item 8\\end{choices}", "answer": "B", "explanation": "每行补相同的数量，所以共补 3 × 2 = 6 个。"},
+    {"kind": "fill_in_blank", "prompt": "一条点带原有 9 个圆点，去掉两端各 1 个，中间还剩 \\fillin 个。", "answer": "7"},
+    {"kind": "detailed_answer", "prompt": "用 16 枚小圆贴排成一个实心正方形。沿外边缘贴一圈蓝色，内部仍为白色。白色与蓝色各有几枚？写出你的计数方法。", "answer": "白色 4 枚，蓝色 12 枚。", "explanation": "方阵边长为 4。去掉最外圈后边长为 2，因此内部有 2 × 2 = 4 枚，外圈有 16 − 4 = 12 枚。"}
+  ]
+}
+</textarea><label for="version">生成版本</label><select id="version"><option value="student">学生版</option><option value="teacher">教师版</option></select><button id="build" type="button">生成讲义</button><button id="download" type="button" disabled>下载当前讲义 HTML</button><button id="print" type="button" disabled>打印当前讲义</button><p id="status" role="status"></p></section><main id="output" aria-label="讲义预览"></main><script>
+'use strict';
+const get = id => document.getElementById(id);
+const reset = () => { get('output').replaceChildren(); get('status').textContent = '请生成讲义。'; get('print').disabled = get('download').disabled = true; };
+get('version').addEventListener('change', reset); get('material').addEventListener('input', reset);
+function checkedText(s, max=4096, optional=false) {
+  if (typeof s !== 'string' || s.length > max || (!optional && !s.trim()) || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(s)) throw Error('文本字段为空、非文本或超长。');
+  return s.trim();
+}
+function options(prompt) {
+  return prompt.replace(/\\fillin(?:\{[^}]*\})?/g, '＿＿＿＿').replace(/\\begin\{choices\}([\s\S]*?)\\end\{choices\}/g, (_, raw) => '\n' + raw.split(/\\item\b/).map(x => x.trim()).filter(Boolean).slice(0,8).map((x,i) => 'ABCDEFGH'[i]+'. '+x.replace(/^[A-H][.．、]\s*/, '')).join('\n'));
+}
+get('build').addEventListener('click', () => {
+  reset();
+  try {
+    const raw=get('material').value;
+    if (new TextEncoder().encode(raw).length > 524288) throw Error('输入超过 512 KiB。');
+    const data=JSON.parse(raw), teacher=get('version').value==='teacher', frag=document.createDocumentFragment();
+    const add = (tag,text) => {const e=document.createElement(tag);e.textContent=text;frag.appendChild(e);return e;};
+    if (!data || Object.keys(data).sort().join(',') !== 'questions,title' || !Array.isArray(data.questions) || data.questions.length < 1 || data.questions.length > 60) throw Error('需要 title 及 1–60 道 questions。');
+    add('h1',checkedText(data.title,100)+' · '+(teacher?'教师版':'学生版')); add('p','共 '+data.questions.length+' 题。');
+    for (const [i,q] of data.questions.entries()) {
+      if(!q || !['single_choice','fill_in_blank','detailed_answer'].includes(q.kind) || Object.keys(q).some(k=>!['kind','prompt','answer','explanation'].includes(k))) throw Error('第 '+(i+1)+' 题的字段或类型无效。');
+      const stem=checkedText(q.prompt), answer=checkedText(q.answer), explanation=checkedText(q.explanation??'',4096,true);
+      add('h2','第 '+(i+1)+' 题'); add('p',options(stem));
+      if (teacher) {add('p','答案：'+answer); if(explanation) add('p','解析：'+explanation);}
+      else {const n=q.kind==='detailed_answer'?5:q.kind==='fill_in_blank'?2:0; for(let j=0;j<n;j++) add('div','').className='line';}
+    }
+    get('output').replaceChildren(frag); get('status').textContent='已生成：'+(teacher?'教师版（含答案）':'学生版（不含答案段）');
+    get('print').disabled=get('download').disabled=false;
+  } catch(e) { get('status').textContent='无法生成：'+e.message; }
+});
+get('download').addEventListener('click',()=>{
+  const out=document.implementation.createHTMLDocument(get('output').querySelector('h1').textContent);
+  out.documentElement.lang='zh-CN';const meta=out.createElement('meta');meta.setAttribute('charset','utf-8');out.head.prepend(meta);
+  const csp=out.createElement('meta');csp.httpEquiv='Content-Security-Policy';csp.content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";out.head.prepend(csp);
+  out.head.append(document.querySelector('style').cloneNode(true));out.body.append(get('output').cloneNode(true));
+  const u=URL.createObjectURL(new Blob(['<!doctype html>\n',out.documentElement.outerHTML],{type:'text/html;charset=utf-8'}));
+  const link=document.createElement('a');link.href=u;link.download=get('version').value+'.html';link.click();setTimeout(()=>URL.revokeObjectURL(u),10000);
+});
+get('print').addEventListener('click',()=>window.print());
+</script></body></html>

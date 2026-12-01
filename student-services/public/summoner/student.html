@@ -1,0 +1,875 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta name="robots" content="noindex,nofollow">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0912">
+  <link rel="icon" href="data:,">
+  <title>圣谱召唤师 · 知域远征</title>
+  <link rel="stylesheet" href="style.css?v=35">
+
+</head>
+<body>
+
+  <div class="bg-vignette" aria-hidden="true"></div>
+  <div class="bg-runes" aria-hidden="true"></div>
+
+  <div class="app">
+    <!-- 手机竖屏时推荐横过来玩（2026-11-28）；2026-11-29 加「一键横屏」按钮 -->
+    <div class="rotate-tip" id="rotateTip" role="status" aria-live="polite" hidden>
+      <span class="rotate-ico" aria-hidden="true">⟳</span>
+      <span class="rotate-text">横过来玩：棋盘和题目都更宽</span>
+      <button type="button" class="rotate-go" id="rotateTipGo">一键横屏</button>
+      <button type="button" id="rotateTipClose">知道了</button>
+    </div>
+    <!-- 横屏期间的退出入口（2026-11-30）：固定在页面角落，滑到哪都在，
+         不会再出现「点了横屏却找不到退出按钮」 -->
+    <button type="button" class="rotate-float" id="rotateFloatBtn" hidden>退出横屏</button>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-sigil" aria-hidden="true">✦</span>
+        <div class="brand-text">
+          <strong>圣谱召唤师</strong>
+          <small>离线候选 · 知域远征</small>
+        </div>
+      </div>
+      <div class="top-actions">
+        <!-- 手机/平板竖屏：一键横屏（触屏竖屏才显示，由 app.js 控制） -->
+        <button class="ghost-btn rotate-btn" id="rotateBtn" type="button" hidden title="横过来玩，棋盘和题目都更宽">⟳ 横屏</button>
+        <!-- 父页面（学生入口）已经切成横屏：退出入口放在游戏自己的顶栏里，方向正确 -->
+        <button class="ghost-btn rotate-exit-btn" id="rotateExitBtn" type="button" hidden>退出横屏</button>
+        <div class="top-chip"><span>目标总魔力</span><b id="targetLabel">800</b></div>
+        <div class="top-chip"><span>回合</span><b id="roundLabel">1</b></div>
+        <button class="ghost-btn" id="helpBtn" type="button">玩法</button>
+        <button class="ghost-btn" id="bankBtn" type="button">题包</button>
+        <div class="top-chip" id="proofChip"><span>法力之证</span><b id="proofLabel">0 / 2</b><em id="proofSites">地图 2 处</em></div>
+        <button class="ghost-btn" id="profileBtn" type="button">档案</button>
+        <button class="ghost-btn" id="soundBtn" type="button" aria-pressed="true">音效 开</button>
+        <button class="ghost-btn" id="timeBtn" type="button">答题时间</button>
+        
+        <button class="ghost-btn danger-ghost" id="endGameBtn" type="button">提前结束</button>
+        <button class="ghost-btn" id="restartBtn" type="button">重开</button>
+      </div>
+    </header>
+
+    <!-- 资源栏：可用魔力 / 领地价值 / 总魔力 与胜利三条件，别让玩家只看到一个总数 -->
+    <section class="resource-rail" aria-label="你的资源与胜利条件">
+      <div class="rail-res">
+        <span class="rail-title">你的资源</span>
+        <span class="rail-cell"><i>可用魔力</i><b id="railCash">500</b></span>
+        <span class="rail-op">+</span>
+        <span class="rail-cell"><i>领地价值</i><b id="railLand">0</b></span>
+        <span class="rail-op">=</span>
+        <span class="rail-cell is-total"><i>总魔力</i><b id="railTotal">500</b><em id="railTarget">/ 800</em></span>
+      </div>
+      <div class="rail-goal">
+        <span class="rail-title">胜利三条件</span>
+        <span class="rail-req is-pending" id="railProof">法力之证 <b id="railProofNum">0 / 2</b><small id="railProofSites">地图 3 处</small></span>
+        <span class="rail-req is-pending" id="railTotalReq">总魔力达标 <b id="railTotalNow">500 / 800</b></span>
+        <span class="rail-req is-pending" id="railHome">回城交差<small>回到启程之门即胜</small></span>
+      </div>
+    </section>
+
+    <main class="stage">
+      <section class="board-area" aria-label="知域棋盘">
+        <div class="board-frame">
+          <div class="frame-corner tl"></div>
+          <div class="frame-corner tr"></div>
+          <div class="frame-corner bl"></div>
+          <div class="frame-corner br"></div>
+          <div class="board" id="board">
+            <div class="board-tiles" id="boardTiles"></div>
+            <!-- 连锁层：连锁地块之间的锁链 + 人形连锁的城墙外框（JS 按格子实际位置绘制） -->
+            <svg class="chain-layer" id="chainLayer" aria-hidden="true"></svg>
+
+            <div class="board-center">
+              <!-- 上条：当前回合 + 小骰子 + 全员魔力（对手再也不用下滚看） -->
+              <div class="center-top">
+                <div class="dash-status">
+                  <p class="center-kicker" id="centerKicker">你的回合</p>
+                  <h2 class="center-title" id="centerTitle">掷骰启程</h2>
+                </div>
+                <div class="dice-wrap">
+                  <div class="dice" id="dice"><span id="diceValue">1</span></div>
+                </div>
+                <button class="roll-btn" id="rollBtn" type="button">掷骰子</button>
+                <div class="magic-row" id="magicRow" aria-label="全员魔力"></div>
+                <div class="goal goal-compact">
+                  <div class="goal-line">
+                    <span>总魔力</span>
+                    <b id="goalNow">500</b>
+                    <em>/</em>
+                    <b id="goalTarget">800</b>
+                    <small class="goal-hint" id="goalHint">可用 <b id="goalCash">500</b> + 领地 <b id="goalLand">0</b></small>
+                  </div>
+                  <div class="goal-bar"><i id="goalFill"></i></div>
+                </div>
+              </div>
+
+              <!-- 下条：手牌 / 咒术 / 装备 —— 全在棋盘里，平板首屏就能看到 -->
+              <div class="center-bottom">
+                <section class="panel hand-panel" id="handPanel">
+                  <div class="panel-head">
+                    <h2>手牌 <small class="hand-owner" id="handOwner">玩家1</small></h2>
+                    <div class="hand-slots" id="handSlots" role="img" aria-label="手牌槽位"></div>
+                    <span class="panel-sub" id="handCount">0 / 5</span>
+                  </div>
+                  <div class="spell-row" id="spellRow"></div>
+                  <div class="hand-list" id="handList"></div>
+                  <div class="item-row" id="itemRow"></div>
+                </section>
+
+                <!-- 战讯：把事件通知收成棋盘里的一条窄信息流，不再用浮卡盖住棋盘 -->
+                <aside class="feed-rail" id="feedRail" aria-hidden="true">
+                  <div class="feed-head">
+                    <span class="feed-title">战讯</span>
+                    <i class="feed-live"></i>
+                  </div>
+                  <div class="feed-list" id="feedList"></div>
+                </aside>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="side">
+        <section class="panel">
+          <div class="panel-head">
+            <h2>召唤师</h2>
+            <span class="panel-sub">S U M M O N E R S</span>
+          </div>
+          <div class="summoner-list" id="summonerList"></div>
+        </section>
+
+        <section class="panel log-panel">
+          <div class="panel-head">
+            <h2>战报</h2>
+            <span class="panel-sub">C H R O N I C L E</span>
+          </div>
+          <div class="log-list" id="logList"></div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <div class="target-hint" id="targetHint" hidden>
+    <span id="targetHintText">选择目标地块</span>
+    <button class="ghost-btn" id="targetCancel" type="button">取消（Esc）</button>
+  </div>
+
+  <!-- 装备 / 咒术：点一下 chip 就浮出这张说明卡（不挡棋盘、不打断回合） -->
+  <div class="peek-card" id="peekCard" role="dialog" aria-label="装备或咒术效果" hidden></div>
+
+  <!-- AI 答题浮层：电脑抽到什么题、答对没答对，都亮给玩家看 -->
+  <div class="ai-quiz-flash" id="aiQuizFlash" hidden aria-live="polite"></div>
+
+  <!-- 教学 -->
+  <dialog class="dialog parchment help-dialog" id="helpDialog">
+    <header class="help-hero">
+      <span class="help-hero-kicker">CODEX SUMMONER · 玩法总览</span>
+      <h2>圣谱召唤师 · 知域远征</h2>
+      <p class="help-hero-lead">掷骰巡行大陆，答题召唤守卫，把领地与魔力经营到足以回城交差。</p>
+    </header>
+
+    <div class="help-shell">
+      <nav class="help-nav" id="helpNav" aria-label="玩法目录">
+        <button class="help-nav-item is-on" type="button" data-help="goal"><span class="hn-ico">✦</span><span class="hn-txt"><b>目标与胜利</b><small>三件套 · 总魔力</small></span></button>
+        <button class="help-nav-item" type="button" data-help="turn"><span class="hn-ico">◈</span><span class="hn-txt"><b>回合流程</b><small>掷骰 · 行路 · 落点</small></span></button>
+        <button class="help-nav-item" type="button" data-help="land"><span class="hn-ico">▲</span><span class="hn-txt"><b>领地与地形</b><small>共鸣 · 过路费 · 连锁</small></span></button>
+        <button class="help-nav-item" type="button" data-help="battle"><span class="hn-ico">⚔</span><span class="hn-txt"><b>战斗与装备</b><small>先制 · 克制环</small></span></button>
+        <button class="help-nav-item" type="button" data-help="spell"><span class="hn-ico">✧</span><span class="hn-txt"><b>咒术与补给</b><small>全局卡 · 来源</small></span></button>
+        <button class="help-nav-item" type="button" data-help="place"><span class="hn-ico">⌂</span><span class="hn-txt"><b>特殊地点</b><small>证 · 塔 · 宝库</small></span></button>
+        <button class="help-nav-item" type="button" data-help="quiz"><span class="hn-ico">✎</span><span class="hn-txt"><b>答题机制</b><small>回响 · 迷雾 · 经营</small></span></button>
+        <button class="help-nav-item" type="button" data-help="ui"><span class="hn-ico">▤</span><span class="hn-txt"><b>界面与操作</b><small>收起棋盘 · 快捷键</small></span></button>
+      </nav>
+
+      <div class="help-panes" id="helpPanes">
+        <section class="help-pane is-on" data-pane="goal">
+          <div class="help-pane-head">
+            <h3>目标与胜利</h3>
+            <p>你不是去打仗，是去历练：从「启程之门」出发巡行大陆，收取法力之证、积累总魔力，历练完成后回城交差。</p>
+          </div>
+          <div class="help-trio">
+            <div class="help-trio-card"><span class="htc-ico">证</span><b>法力之证 ×2</b><small>地图 2 处石台，答对得 1 枚</small></div>
+            <div class="help-trio-card"><span class="htc-ico">◍</span><b>总魔力达标</b><small>默认 800（1 对手 · 约 12–15 分钟）</small></div>
+            <div class="help-trio-card"><span class="htc-ico">⌂</span><b>回到启程之门</b><small>三样缺一不可</small></div>
+          </div>
+          <div class="help-card">
+            <h4>总魔力怎么算</h4>
+            <div class="help-formula">
+              <span class="hf-item">可用魔力<small>手头现金</small></span>
+              <i>+</i>
+              <span class="hf-item">领地价值<small>名下地价之和</small></span>
+              <i>=</i>
+              <span class="hf-item is-result">总魔力<small>排名与达标都看它</small></span>
+            </div>
+            <p class="help-note">领地价值只看地价（阶位），不看有没有守卫、也不看受伤与否。顶栏资源栏实时列出明细。</p>
+          </div>
+        </section>
+
+        <section class="help-pane" data-pane="turn">
+          <div class="help-pane-head">
+            <h3>回合流程</h3>
+            <p>每回合掷骰前进，落到哪一格就结算哪一格；结算完交棒给下一位。</p>
+          </div>
+          <ol class="help-steps">
+            <li><b>掷骰</b><span>每回合 1d6；疾风咒可以让下一次掷骰自己指定点数。</span></li>
+            <li><b>行路</b><span>沿路径前进；经过启程之门抽 1 张召唤兽卡（经过不给魔力）。</span></li>
+            <li><b>落点结算</b><span>无主地→召唤；自家地→进化/休整；他人地→付过路费或侵略；特殊格→按格结算。</span></li>
+            <li><b>结束回合</b><span>交给下一位召唤师；轮到电脑时会自动行动。</span></li>
+          </ol>
+          <div class="help-card">
+            <h4>同屏多人（2–4 人一起玩）</h4>
+            <p>准备页可选 <b>1–4 名真人 + 0–3 台电脑</b>（总人数 2–4）。轮到谁，右侧手牌、顶部资源栏、法力之证计数就切到谁；<b>学生答题时间按 30 秒一格累加</b>——准备页点「＋30 秒」一下加 30 秒（30 秒–3 分），也能单独调某一名真人；开局后顶栏「答题时间」还能随时再调，<b>下一题起生效</b>。把设备交给当前回合的人，掷骰、答题、选卡都由 TA 操作。</p>
+          </div>
+          <div class="help-card">
+            <h4>四种落点动作</h4>
+            <ul class="help-list">
+              <li><b>召唤</b>：选一张卡 + 答对一题 → 占地，卡离手。<b>答错卡回手、不扣钱。</b></li>
+              <li><b>进化</b>：自家地答对题、付魔力，1→2→3 阶。同名地过路费一起涨。</li>
+              <li><b>休整</b>：恢复 40% 最大生命，适合被打残的守卫。</li>
+              <li><b>侵略</b>：派卡 + 答对题 + 打赢守卫才夺地；打输照付过路费、卡还在手上。</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="help-pane" data-pane="land">
+          <div class="help-pane-head">
+            <h3>领地与地形</h3>
+            <p>每块地都有一种地形，与一个种族对应。同族守卫守同族地，会有实打实的地利。</p>
+          </div>
+          <div class="help-card">
+            <h4>部署前提：强卡要先有同族召唤兽</h4>
+            <p>不是有卡有钱就能拍：<b>2 阶</b>需要你名下场上已有 <b>1 只同族召唤兽</b>；<b>3 阶</b>需要 <b>2 只同族召唤兽</b>。例：先召唤「学徒」，就能召唤「剑士」；已有「学徒 + 剑士」，就能召唤或进化出「国王」。</p>
+            <p>3 阶卡组最多带 1 张。这套前提让「同族进阶链」变得好用：开局先铺低阶小兽，高阶自然解锁，不再是「踩不到同族地就永远打不出来」。</p>
+          </div>
+          <div class="help-card">
+            <h4>六种地形 ↔ 六个种族</h4>
+            <div class="help-terr-grid">
+              <span class="htg" style="--c:#d2593a"><b>熔岩</b>龙族</span>
+              <span class="htg" style="--c:#e0b45c"><b>城镇</b>人形</span>
+              <span class="htg" style="--c:#a6b45c"><b>森林</b>兽族</span>
+              <span class="htg" style="--c:#58a894"><b>湿地</b>史莱姆</span>
+              <span class="htg" style="--c:#6fa8d8"><b>花原</b>精灵</span>
+              <span class="htg" style="--c:#9a86c6"><b>墓园</b>亡灵</span>
+            </div>
+          </div>
+          <div class="help-card">
+            <h4>地形共鸣（缓冲红条）</h4>
+            <p>同族守卫守同族地 → 战斗中获得 <b>+15% 生命的缓冲红条</b>（<b>只给守方</b>），标准攻击先扣红条再扣本体；这块地的过路费 <b>+15%</b>。</p>
+            <div class="help-bars">
+              <div class="hb"><span class="hb-label">本体生命</span><i class="hb-core"></i></div>
+              <div class="hb"><span class="hb-label">地形缓冲</span><i class="hb-buf"></i></div>
+            </div>
+            <p class="help-note"><b>卷轴 / 贯通无视红条，直击本体</b>——所以地形是「可被 counter 的资源」，不是无敌。</p>
+          </div>
+          <div class="help-card">
+            <h4>过路费与连锁</h4>
+            <div class="help-formula">
+              <span class="hf-item">地价<small>品阶 120/160/200</small></span>
+              <i>×</i>
+              <span class="hf-item">等级系数<small>1/2/3 阶 0.2/0.35/0.5</small></span>
+              <i>×</i>
+              <span class="hf-item">连锁倍率<small>×1.2 / 1.5 / 1.8</small></span>
+            </div>
+            <p class="help-note">相邻且同归属、<b>同种族</b>的领地连成一片即算连锁（2 / 3 / 4+ 块）。</p>
+          </div>
+        </section>
+
+        <section class="help-pane" data-pane="battle">
+          <div class="help-pane-head">
+            <h3>战斗与装备</h3>
+            <p>攻方先亮生物与装备，守方看着再选装备应对（守方有信息优势）。没有一格必胜，全看数值与预判。</p>
+          </div>
+          <div class="help-card">
+            <h4>出手顺序</h4>
+            <p>有「先制」的一方先出手，<b>先手击破则不受反击</b>；双方都先制则同时出手；都没有则同时出手。生命先归零者阵亡；双方都活下来 → 守方守住。</p>
+          </div>
+          <div class="help-card">
+            <h4>四种特性</h4>
+            <div class="help-abil">
+              <div><b>先制</b><span>先出手，先手击破不受反击</span></div>
+              <div><b>强打</b><span>造成的伤害 ×1.5</span></div>
+              <div><b>再生</b><span>战斗结束后回复生命</span></div>
+              <div><b>贯通</b><span>无视地形缓冲 + 装备血，直击本体</span></div>
+            </div>
+          </div>
+          <div class="help-card">
+            <h4>装备克制环</h4>
+            <div class="help-chain">
+              <span>武器</span><i>→</i><span>厚甲 / 反弹盾</span><i>→</i><span>卷轴 / 贯通</span><i>→</i><span>本体堆血</span><i>→</i><span>武器</span>
+            </div>
+            <ul class="help-list">
+              <li><b>堆攻对撞</b>：可能同归于尽。</li>
+              <li><b>都堆防</b>：僵持打不死，守方守住。</li>
+              <li><b>刺盾</b>：反弹 50% 伤害，专克堆攻（攻越高被弹越狠）。</li>
+              <li><b>卷轴</b>：固定伤害，无视反弹/无效/地形缓冲 —— 但被<b>龙鳞甲</b>（本体 +40）克。</li>
+              <li><b>气化药剂</b>：无效化对方标准攻击，但自己攻击也归 0（纯保命，怕卷轴）。</li>
+              <li><b>钻枪</b>：带贯通，克厚甲与地形缓冲。</li>
+            </ul>
+          </div>
+          <div class="help-card">
+            <h4>装备一览（11 件 · 一次性）</h4>
+            <div class="help-item-grid">
+              <span><em>武器</em>焰舌剑 +20 攻</span>
+              <span><em>武器</em>巨力护腕 +34 攻</span>
+              <span><em>武器</em>钻枪 +20 攻且贯通</span>
+              <span><em>防具</em>荆棘盾 +25 命</span>
+              <span><em>防具</em>龙鳞甲 +40 命</span>
+              <span><em>防具</em>刺盾 反弹 50%</span>
+              <span><em>道具</em>疾风符 先制</span>
+              <span><em>道具</em>星辉披风 +15 命·先制</span>
+              <span><em>道具</em>气化药剂 无效化</span>
+              <span><em>卷轴</em>火花 固定 30</span>
+              <span><em>卷轴</em>烈焰 固定 45</span>
+            </div>
+            <p class="help-note">最多带 3 件，每件只在一次战斗里生效。</p>
+          </div>
+        </section>
+
+        <section class="help-pane" data-pane="spell">
+          <div class="help-pane-head">
+            <h3>咒术与补给</h3>
+            <p>咒术不是战斗道具，是改变规则的全局卡；掷骰前点一下就能用。装备与咒术都靠棋盘补给。</p>
+          </div>
+          <div class="help-card">
+            <h4>七种咒术（最多存 3 张）</h4>
+            <div class="help-spell-grid">
+              <span><b>疾风咒</b>下一次掷骰自己指定点数</span>
+              <span><b>传送门</b>飞到任意一格并结算</span>
+              <span><b>魔力虹吸</b>抢对手 120 魔力</span>
+              <span><b>封印符</b>一处敌地 1 轮不收租</span>
+              <span><b>启示</b>指一个选项，告诉你它对不对</span>
+              <span><b>荆棘结界</b>下次过路费减半</span>
+              <span><b>裂地术</b>削一处敌地守卫 28 血</span>
+            </div>
+          </div>
+          <div class="help-card">
+            <h4>从哪来</h4>
+            <ul class="help-list">
+              <li><b>开局</b>：随机 1 件装备 + 1 张咒术。</li>
+              <li><b>停在启程之门</b>：花 100 魔力买一件装备或一张咒术（自己挑）。</li>
+              <li><b>秘藏宝库三选一</b>：装备 / 咒术 / 120 魔力。</li>
+              <li><b>法证集齐后</b>：再落到法证并答对，可任选一张咒术（每处符文只解封一次）。</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="help-pane" data-pane="place">
+          <div class="help-pane-head">
+            <h3>特殊地点</h3>
+            <p>棋盘上除了可占领的领地，还有若干功能格。停上去或经过都可能触发。</p>
+          </div>
+          <div class="help-place-grid">
+            <div class="help-place"><b>启程之门</b><span>起点与终点。经过抽 1 张卡；停在城门可花 100 魔力买装备或咒术。不再白给周回魔力。</span></div>
+            <div class="help-place"><b>法力之证</b><span>金色符文石台，共 2 处。停上或路过答对得 1 枚，集齐 2 枚才能回城；集齐后再落到法证，答对可任选一张咒术。</span></div>
+            <div class="help-place"><b>秘藏宝库</b><span>装备 / 咒术 / 120 魔力 三选一。</span></div>
+            <div class="help-place"><b>贡金哨卡</b><span>哨兵盘查：答对放行，答错留下 200 魔力。</span></div>
+            <div class="help-place"><b>叠响圣坛</b><span>每答对一题回响叠一层、奖励翻倍（100 → 200 → 400），可随时收手；继续后答错则本次散尽。</span></div>
+            <div class="help-place"><b>连珠符阵</b><span>连答最多 3 题，符文逐格点亮（+60 → +100 → +160，全对 +320）；答错只熄阵，已点亮的魔力保留、不倒扣。</span></div>
+            <div class="help-place"><b>圣堂</b><span>在绕远路的一段，答对试炼可从全部装备里任选一件（装备位满了折算 120 魔力）。</span></div>
+            <div class="help-place"><b>风险押注</b><span>先押 57 / 75 / 100 魔力，答对拿回双倍（净赚押注额），答错押注金不退。</span></div>
+            <div class="help-place"><b>魔力泉</b><span>饮下泉水，直接获得 120 魔力。</span></div>
+            <div class="help-place"><b>捷径（双生回廊）</b><span>中间 7 格岔路：直插对岸少走 4 格，但全是薄地，也绕开法力之证。</span></div>
+          </div>
+          <div class="help-card">
+            <h4>两张地图</h4>
+            <ul class="help-list">
+              <li><b>星辉环道</b>：24 格单环，节奏快，建议目标 800。</li>
+              <li><b>双生回廊</b>：31 格（外环 24 + 捷径 7），有路线选择，捷径快但地薄，建议目标 900。</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="help-pane" data-pane="quiz">
+          <div class="help-pane-head">
+            <h3>答题机制</h3>
+            <p>这套游戏的深意：所有操作都要答题，练什么取决于你导入什么题包。</p>
+          </div>
+          <div class="help-card">
+            <h4>题库</h4>
+<p>内置原创算术演示；没有配套题库时仅可用离线题包。</p>
+          </div>
+          <div class="help-card">
+            <h4>电脑也在答题</h4>
+            <p>电脑落到格子时会抽一道<b>和你同一套题包</b>的题，棋盘上方会短暂亮出它抽到的题干和「答对 / 答错」。标准难度答对率 65%（轻松 55% / 困难 78%），不是必过。答错同样按失败处理：召唤失败、侵略作废、贡金照交。</p>
+          </div>
+          <div class="help-card">
+            <h4>先祖回响</h4>
+            <p>每答对一题，先祖的记忆回响一次，赐你 <b>+30 魔力</b>（召唤、进化、侵略、贡金盘查、叠响圣坛、连珠符阵都算）。这笔钱只够补贴一点路费，<b>不能覆盖召唤成本</b>——想铺地就得先攒钱。答错则该题化作一张<b>迷雾卡</b>占一个手牌位（最多 2 张）。迷雾卡<b>每投一次骰淡一层，投满 2 次就变亮</b>；变亮后点它重做那道题，<b>答对即净化、卡位恢复</b>；答错则重新变暗，要再投 2 次骰才亮。</p>
+          </div>
+          <div class="help-card">
+            <h4>强卡靠经营，不靠抽</h4>
+            <ul class="help-list">
+              <li><b>2 阶</b>：要你先有 <b>1 只同族召唤兽</b>才能召唤；<b>3 阶</b>：要 <b>2 只同族召唤兽</b>。</li>
+              <li>3 阶卡组最多带 1 张；也可以在自家领地答对题、付进化费，从 1 阶一路进化到 3 阶（同样需 2 只同族兽）。</li>
+              <li>组卡约束：5 张 ≥3 种族、同族 ≤2（凑齐全套 1-2-3 进阶链时可带 3 张）、≥2 张 1 阶打底、3 阶 ≤1 张。</li>
+              <li><b>开局手牌就是你选的这 5 张</b>（各 1 张，不再随机发牌）：之后每回合从牌库随机抽——<b>牌库 = 这 5 张覆盖到的种族里的全部召唤兽（每种 3 张）</b>，抽到的只在这几个族里。</li>
+              <li>同屏两名以上真人时<b>每人各选一套起始卡组</b>：准备页「起始卡组」上方点自己名字切换，各自 5 张互不影响；开局后各用各的牌库。</li>
+              <li>部署前提不满足时，选卡界面的卡会<b>灰掉并写明缺什么</b>——先召唤同族小兽，再攒魔力拍王牌。</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="help-pane" data-pane="ui">
+          <div class="help-pane-head">
+            <h3>界面与操作</h3>
+            <p>几个能省事的小机关，第一次玩容易漏掉。</p>
+          </div>
+          <div class="help-card">
+            <h4>看不清对方守卫？</h4>
+            <p>召唤 / 侵略弹窗左下角有「◱ 收起 · 查看棋盘」：收起后棋盘完全可点，点格子看守卫的种族 / 攻击 / 生命 / 特性 / 地形；此时<b>棋盘正中会出现一个大号发光「展开面板 · 继续对决」按钮</b>，点它继续对决。</p>
+          </div>
+          <div class="help-card">
+            <h4>战讯：棋盘里的窄信息流</h4>
+            <p>手牌右侧那条细窄栏就是<b>战讯</b>：最新的战报排在最上面（收过路费、交贡金、集齐法力之证、领地封印……），新消息进来时只闪最新那条；鼠标停在某条上能看全文，条数多了可以上下滚。<b>手机上空间不够会自动收起</b>，改用浮动的通知卡。</p>
+          </div>
+          <div class="help-card">
+            <h4>学生版的新手引导</h4>
+            <p>从学生入口 <b>/student/</b>（或 <b>/summoner-game/student.html</b>）第一次进圣谱召唤师，会先弹<b>三屏引导</b>：怎么打 → <b>先选自己的题包</b> → 准备页怎么设。<b>题包必须亲手点一份</b>才能进入下一步，而且按<b>学生名字</b>记在本机——下次进来自动套回他自己的那份，上一位同学选的题包不会留给他；之后在「题包」里想换，会先弹一句确认。教师端（<code>/summoner-game/</code>）不弹这份引导，想预览加 <code>?guide=1</code>。</p>
+          </div>
+          <div class="help-card">
+            <h4>手牌满了 / 高费卡打不出来：可以弃卡</h4>
+            <p><b>手牌上限 = 5 个槽位</b>，<b>召唤兽和迷雾卡一起算</b>（手牌标题右边那排小格子就是槽位：金色=召唤兽、紫色=迷雾、灰色=空位）。<b>槽满（5/5）就抽不到新卡</b>——抽到 2/3 阶卡、场上还没有同族兽、手上又付不起时最容易这样。<b>迷雾卡可以把槽顶爆</b>：已经 5 张时答错题仍会加迷雾卡（最多 2 张），变成 6 或 7 格，这时<b>槽位和计数会变红</b>并写明「下回合抽不到」，必须出牌、<b>点手牌 →「弃掉这张」</b>或净化迷雾才能恢复。<b>弃卡只能在自己的回合、没有弹窗时点</b>，弃掉的卡在牌库抽空重洗前不再回来；电脑遇到同样情况会自动弃掉最贵、打不出来的那张。</p>
+          </div>
+          <div class="help-card">
+            <h4>装备 / 咒术：点一下就能看效果</h4>
+            <p>手牌、<b>装备</b>、<b>咒术</b>都不用等到用出去才知道它是干什么的：<b>点一下</b>就会浮出一张说明卡——装备写清类型、数值、克什么怕什么，咒术写清使用时机；浮卡里还有一个 <b>「施放」</b> 按钮，<b>点了才真的用掉</b>，手指只是放上去看看不会误放。点空白处或按 Esc 收起。</p>
+          </div>
+          <div class="help-card">
+<p>此候选不附游戏音效或乐谱。</p>
+          </div>
+          <div class="help-card">
+            <h4>守军情报与预判</h4>
+            <p>侵略选卡时，弹窗顶部列出<b>守军情报</b>（种族、攻、血、特性、克制、地形），每张卡下方标<b>裸装胜负预判</b>：裸装可破 / 同归于尽 / 打不过。装备是开战才亮的暗牌，可能翻盘。</p>
+          </div>
+          <div class="help-card">
+            <h4>快捷键</h4>
+            <div class="help-keys">
+              <span><kbd>Enter</kbd>掷骰子</span>
+              <span><kbd>A</kbd>–<kbd>D</kbd> / <kbd>1</kbd>–<kbd>4</kbd>选答案</span>
+              <span><kbd>Enter</kbd>答题后继续</span>
+              <span><kbd>Esc</kbd>取消选目标</span>
+            </div>
+          </div>
+          <div class="help-card">
+            <h4>存档 / 提前结束 / 错题回顾</h4>
+            <p>每回合自动保存，刷新页面会询问是否继续上一局。顶栏「重开」清空当前对局；「档案」看清错题本与战绩。</p>
+            <p>课堂时间不够时，点顶栏 <b>「提前结束」</b> 直接按当前总魔力结算。结算页可以 <b>「错题回顾」</b> 逐题看题干 / 选项 / 正确答案 / 你的作答 / 解析，也能一键 <b>「导出错题 Word」</b> 下载 .docx。</p>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <div class="dialog-foot">
+      <span class="help-foot-hint">左右切换目录查看各系统 · Esc 关闭</span>
+      <button class="primary-btn" id="helpClose" type="button">前往准备</button>
+    </div>
+  </dialog>
+
+  <!-- 学生版新手引导：第一次进圣谱召唤师时先看三屏（怎么玩 → 选自己的题包 → 出发）。
+       题包必须亲手选一次，按学生名字记住；上一位同学的选择不会留给他。 -->
+  <dialog class="dialog parchment student-guide" id="studentGuide">
+    <header class="sg-hero">
+      <span class="sg-kicker">新手指引 · 第一次来先看这里</span>
+      <h2>圣谱召唤师 · 三步上手</h2>
+      <p class="sg-lead">知道怎么打 → <b>选好题源</b>（推荐「按学情出题」） → 出发。</p>
+      <div class="sg-dots" id="sgDots" aria-hidden="true"><i class="is-on"></i><i></i><i></i></div>
+    </header>
+
+    <section class="sg-pane is-on" data-sg="0">
+      <h3>① 这一局怎么打</h3>
+      <div class="sg-steps">
+        <div class="sg-step"><span class="sg-num">掷</span><b>掷骰子前进</b><small>每回合掷骰，落到哪一格就结算哪一格。</small></div>
+        <div class="sg-step"><span class="sg-num">答</span><b>答对才算数</b><small>召唤守卫、抢别人的地、爬答题塔都要答题；<b>答错不扣钱、卡还回手里</b>，可以再试。</small></div>
+        <div class="sg-step"><span class="sg-num">赢</span><b>回启程之门交差</b><small>集齐 <b>2 枚法力之证</b> + 总魔力达标 + 回到起点，就赢。</small></div>
+      </div>
+      <p class="sg-tip">先随便玩一局也没关系：界面上的「?」都可以点开看说明，看不懂就问老师。<br><b>手牌槽（标题右边的小格子）满 5 格就抽不到新卡</b>，迷雾卡还会把槽顶爆、格子变红：点一张手牌 → 底部「弃掉这张」，或把迷雾卡答对净化，腾出位置下回合就能抽。<br><b>牌库</b>只放你选的几个种族里的召唤兽（每种 3 张），抽不到别的族。<br><b>手机上点页面顶部的「⟳ 横屏」</b>（或直接把手机横过来），棋盘和题目都会更宽、选项也更好点。</p>
+    </section>
+
+    <section class="sg-pane" data-sg="1">
+      <h3>② 选你的题源 <em>（这一步最重要）</em></h3>
+<p class="sg-copy">选择本次原创演示题包；仅配置了独立题库时才可尝试按学情出题。</p>
+      <div class="sg-banks" id="sgBanks"></div>
+      <p class="sg-current" id="sgCurrent">还没选：点上面任意一份（推荐「按学情出题」）。</p>
+    </section>
+
+    <section class="sg-pane" data-sg="2">
+      <h3>③ 准备页里这样设</h3>
+      <ul class="sg-list">
+        <li><b>真人玩家</b>：一台设备可以 1–4 人轮流玩；<b>电脑对手</b> 0–3 台。</li>
+        <li><b>答题时间</b>：每人可以单独设（30 秒–3 分），按老师说的调。</li>
+        <li><b>起始卡组</b>：同屏两名以上真人时，每人各选一套自己的 5 张（点名字切换）；<b>开局手牌就是你选的这 5 张</b>（各 1 张），之后从多出来的副本里随机抽。</li>
+        <li><b>地图</b>：星辉环道节奏快；双生回廊有捷径、地更多。</li>
+      </ul>
+      <p class="sg-tip">进入准备页后点「开始远征」。以后想换题源：顶栏「题包」（可切回题包，也可切回按学情出题）；想再看这份引导：准备页的「新手引导」。</p>
+    </section>
+
+    <footer class="sg-foot">
+      <span class="sg-where" id="sgWhere"></span>
+      <div class="sg-actions">
+        <button class="ghost-btn" id="sgBack" type="button" hidden>上一步</button>
+        <button class="primary-btn" id="sgNext" type="button">下一步 →</button>
+      </div>
+    </footer>
+  </dialog>
+
+  <!-- 继续上局 -->
+  <dialog class="dialog" id="resumeDialog">
+    <div class="dialog-head">
+      <span class="dialog-kicker">CONTINUE</span>
+      <h2>发现上一局进度</h2>
+      <p class="dialog-copy" id="resumeCopy"></p>
+    </div>
+    <div class="dialog-foot">
+      <button class="ghost-btn" id="resumeNew" type="button">新开一局</button>
+      <button class="primary-btn" id="resumeContinue" type="button">继续上局</button>
+    </div>
+  </dialog>
+
+  <!-- 开局准备 -->
+  <dialog class="dialog" id="prepDialog">
+    <div class="dialog-head">
+      <span class="dialog-kicker">EXPEDITION SETUP</span>
+      <h2>远征准备</h2>
+      <p class="dialog-copy">选择规则、起始卡组与同步方式。卡组决定你能召唤哪些召唤兽与种族倾向；<b>两名以上真人时，每人各选一套自己的卡组</b>（下面点名字切换）。</p>
+    </div>
+    <div class="map-pick">
+      <div class="map-pick-head">
+        <b>选择地图</b>
+        <span>单环跑得快；双生回廊有岔路，可以抄近道也可以绕外环收租。金色圆点是法力之证的位置</span>
+      </div>
+      <div class="map-options" id="mapOptions">
+        <button class="map-option is-on" type="button" data-map="single">
+          <svg class="map-preview" viewBox="0 0 148 148" aria-hidden="true"></svg>
+          <strong>星辉环道</strong>
+          <small>24 格单环 · 节奏快<br>2 处法力之证 · 圣堂 + 风险押注 + 叠响圣坛 + 连珠符阵 · 建议目标 800</small>
+        </button>
+        <button class="map-option" type="button" data-map="branch">
+          <svg class="map-preview" viewBox="0 0 148 148" aria-hidden="true"></svg>
+          <strong>双生回廊</strong>
+          <small>31 格（外环 24 + 捷径 7）<br>2 处法力之证 · 圣堂 + 风险押注 + 叠响圣坛 · 建议目标 900</small>
+        </button>
+      </div>
+      <p class="map-legend"><i class="lg-dot is-proof"></i>金色圆点 = 法力之证（每局 2 处，集齐 2 枚才能回城）　<i class="lg-dot is-castle"></i>金色大格 = 启程之门　<i class="lg-dot is-special"></i>蓝色格 = 特殊地点（圣堂 / 风险押注 / 叠响圣坛 / 连珠符阵 / 宝库 / 贡金哨卡 / 魔力泉）</p>
+    </div>
+
+    <div class="prep-grid">
+      <label class="prep-field">题包
+        <select id="setBank"></select>
+      </label>
+      <label class="prep-field">目标魔力
+        <select id="setTarget">
+          <option value="600">600 · 极速（约 8 分钟）</option>
+          <option value="700">700 · 短局（约 10 分钟）</option>
+          <option value="800" selected>800 · 标准（约 12–15 分钟）</option>
+          <option value="1000">1000 · 长局</option>
+          <option value="1200">1200 · 远征</option>
+        </select>
+      </label>
+      <label class="prep-field">回合上限
+        <select id="setTurns">
+          <option value="60">60 · 短</option>
+          <option value="90" selected>90 · 标准</option>
+          <option value="120">120 · 长</option>
+        </select>
+      </label>
+      <div class="prep-field quiz-time-field">
+        <span class="prep-field-label">学生答题时间（每题）</span>
+        <div class="quiz-time-stepper" role="group" aria-label="学生答题时间，按 30 秒累加">
+          <button type="button" class="hc-step" id="quizTimeMinus" aria-label="减少 30 秒">−30</button>
+          <b class="quiz-time-value" id="quizTimeValue">1 分</b>
+          <button type="button" class="hc-step is-plus" id="quizTimePlus" aria-label="增加 30 秒">＋30 秒</button>
+        </div>
+        <input type="hidden" id="setQuiz" value="60">
+        <small class="quiz-time-hint" id="quizTimeHint">点「＋30 秒」累加，所有真人同步 · 也可单独调某一行</small>
+      </div>
+      <label class="prep-field">真人玩家
+        <select id="setHumans">
+          <option value="1" selected>1 人 · 单人</option>
+          <option value="2">2 人 · 同屏轮流</option>
+          <option value="3">3 人 · 同屏轮流</option>
+          <option value="4">4 人 · 同屏轮流</option>
+        </select>
+      </label>
+      <label class="prep-field">电脑对手
+        <select id="setEnemies">
+          <option value="0">0 台 · 纯人对战</option>
+          <option value="1" selected>1 台 · 一对一（建议 800）</option>
+          <option value="2">2 台 · 二对一（建议 700）</option>
+          <option value="3">3 台 · 混战（建议 600）</option>
+        </select>
+      </label>
+      <label class="prep-field">AI 难度
+        <select id="setAI">
+          <option value="easy">轻松</option>
+          <option value="normal" selected>标准</option>
+          <option value="hard">困难</option>
+        </select>
+      </label>
+      <label class="prep-field">云端报告地址
+        <input disabled id="setCloud" placeholder="不开放">
+      </label>
+      <p class="enemy-preview" id="enemyPreview">本局阵容：玩家1（真人）、赤烬（AI）· 推荐目标 800</p>
+      <label class="prep-check"><input type="checkbox" id="setExplain" checked> 答题后显示解析</label>
+    </div>
+
+    <p class="student-bank-note" id="studentBankNote" hidden></p>
+
+    <!-- 同屏多人：每名真人一行，名字与每题限时都能单独设置（对齐大富翁） -->
+    <div class="human-configs" id="humanConfigs" aria-label="真人玩家设置"></div>
+
+    <div class="deck-head">
+      <b id="deckHeadTitle">起始卡组</b>
+      <span id="deckCount">0 / 5</span>
+      <button class="ghost-btn tiny" id="deckRandom" type="button">随机一套</button>
+    </div>
+    <!-- 同屏多人：每名真人各选一套，点名字切换正在给谁选卡（单人时隐藏） -->
+    <div class="deck-seat-tabs" id="deckSeatTabs" role="group" aria-label="每名真人的起始卡组" hidden></div>
+    <p class="deck-seat-note" id="deckSeatNote" hidden></p>
+    <p class="deck-rule">5 张 · 至少 3 个种族（同族最多 2 张，凑齐 1-2-3 进阶链可 3 张）· 至少 2 张 1 阶打底 · <b>3 阶（传说）最多带 1 张</b><br><b>特性跟着种族走</b>：同族三只共享同一种特性（见下方「六种族特性」），选种族 = 选打法。<br>部署前提：2 阶要先有 <b>1 只同族召唤兽</b>；3 阶要先有 <b>2 只同族召唤兽</b> —— 先召唤低阶小兽（如「学徒」），高阶（如「剑士」）才解锁。建议卡组里带一组同族进阶链。<br><b>开局这 5 张直接进手牌（各 1 张）</b>，之后每回合从牌库随机抽——<b>牌库 = 这 5 张覆盖到的种族里的全部召唤兽（每种 3 张）</b>。<br><b>两名以上真人时每人各选一套</b>：先点一名玩家的名字给他选，选完再点下一个名字换人；开局后各用各的牌库。</p>
+    <!-- 六种族特性表：选卡前先看这张表判断选哪个种族 -->
+    <div class="race-trait-legend" id="raceTraitLegend" aria-label="六种族特性一览"></div>
+    <div class="deck-grid" id="deckGrid"></div>
+    <p class="deck-summary" id="deckSummary"></p>
+    <p class="deck-pool" id="deckPoolLine"></p>
+
+    <div class="dialog-foot">
+      <button class="ghost-btn" id="prepGuide" type="button" hidden>新手引导</button>
+      <button class="ghost-btn" id="prepBank" type="button">题包管理</button>
+      
+      <button class="ghost-btn" id="prepCancel" type="button">取消</button>
+      <button class="primary-btn" id="prepStart" type="button" disabled>开始远征</button>
+    </div>
+  </dialog>
+
+  <!-- 题包 -->
+  <dialog class="dialog" id="importDialog">
+    <div class="dialog-head">
+      <span class="dialog-kicker">QUESTION BANK</span>
+      <h2>题包管理</h2>
+<p>演示包只用原创算术题。未配置隔离主服务时不提供按学情出题。</p>
+    </div>
+    <div class="bank-builtin">
+<b>原创演示题包</b>
+      <div class="bank-list" id="bankList"></div>
+    </div>
+    <div class="import-tabs" id="importTabs">
+      <button class="tab is-on" data-tab="file" type="button">文件</button>
+      <button class="tab" data-tab="paste" type="button">粘贴</button>
+      <button class="tab" data-tab="url" type="button">URL</button>
+    </div>
+    <div class="import-pane" data-pane="file">
+      <input type="file" disabled id="importFile" accept=".json,application/json">
+    </div>
+    <div class="import-pane" data-pane="paste" hidden>
+      <textarea disabled id="importText" rows="7" placeholder="粘贴 mathbank-game-package JSON 或题目数组"></textarea>
+    </div>
+    <div class="import-pane" data-pane="url" hidden>
+      <div class="url-row">
+        <input id="importUrl" placeholder="不开放">
+        <button class="ghost-btn" id="importFetch" type="button">拉取</button>
+      </div>
+    </div>
+    <div class="import-summary" id="importSummary">当前使用：按学情出题（BKT） · 真人的题按姓名从学情出，电脑对手用题包</div>
+    <div class="dialog-foot">
+      <button class="ghost-btn" id="importReset" type="button">恢复默认题包</button>
+      <button class="ghost-btn" id="importClose" type="button">关闭</button>
+      <button class="primary-btn" id="importApply" type="button" disabled>应用题包</button>
+    </div>
+  </dialog>
+
+  <!-- 档案 -->
+  <!-- 答题时间：局中也能按 30 秒累加，下一题起生效 -->
+  <dialog class="dialog" id="timeDialog">
+    <div class="dialog-head">
+      <span class="dialog-kicker">ANSWER TIME</span>
+      <h2>学生答题时间</h2>
+      <p class="dialog-copy">按 30 秒一格累加：点一下「＋30 秒」就多 30 秒，改动从下一题开始生效。同屏多人可以各调各的。</p>
+    </div>
+    <div class="time-rows" id="timeRows"></div>
+    <p class="time-note" id="timeNote"></p>
+    <div class="dialog-foot">
+      <button class="ghost-btn" id="timeAllMinus" type="button">全部 −30 秒</button>
+      <button class="ghost-btn" id="timeAllPlus" type="button">全部 ＋30 秒</button>
+      <button class="primary-btn" id="timeClose" type="button">完成</button>
+    </div>
+  </dialog>
+
+  <dialog class="dialog" id="profileDialog">
+    <div class="dialog-head">
+      <span class="dialog-kicker">SUMMONER PROFILE</span>
+      <h2>召唤师档案</h2>
+      <p class="dialog-copy">跨局保留错题本与战绩；本局数值（装备、咒术、领地）每局从头开始。</p>
+    </div>
+    <div class="prof-stats" id="profStats"></div>
+    <div class="prof-bars" id="profBars"></div>
+    <div class="prof-wrong" id="profWrong"></div>
+    <div class="dialog-foot">
+      <button class="ghost-btn" id="profReset" type="button">清空档案</button>
+      <button class="ghost-btn" id="profClose" type="button">关闭</button>
+    </div>
+  </dialog>
+
+  <!-- 错题回顾（结算后逐题看：题干 / 选项 / 正确答案 / 你的作答 / 解析） -->
+  <dialog class="dialog parchment" id="reviewDialog">
+    <div class="dialog-head">
+      <span class="dialog-kicker">WRONG ANSWERS</span>
+      <h2>错题回顾</h2>
+      <p class="dialog-copy" id="reviewCopy"></p>
+    </div>
+    <div class="review-list" id="reviewList"></div>
+    <div class="dialog-foot">
+      <button class="ghost-btn foot-left" id="reviewPrev" type="button">← 上一题</button>
+      <span class="review-pos" id="reviewPos">1 / 1</span>
+      <button class="ghost-btn" id="reviewNext" type="button">下一题 →</button>
+      <button class="ghost-btn" id="reviewWord" type="button">导出错题 Word</button>
+      <button class="primary-btn" id="reviewClose" type="button">关闭</button>
+    </div>
+  </dialog>
+
+  <!-- 通用选择 -->
+  <dialog class="dialog" id="choiceDialog">
+    <div class="dialog-head">
+      <span class="dialog-kicker" id="choiceKicker">CHOOSE</span>
+      <h2 id="choiceTitle">请选择</h2>
+      <p class="dialog-copy" id="choiceCopy"></p>
+    </div>
+    <div class="choice-body" id="choiceBody"></div>
+    <div class="dialog-foot">
+      <button class="ghost-btn foot-left" id="choicePeek" type="button">◱ 收起·查看棋盘</button>
+      <button class="ghost-btn" id="choiceCancel" type="button">结束本回合</button>
+    </div>
+  </dialog>
+
+  <!-- 答题 -->
+  <dialog class="dialog parchment quiz-dialog" id="quizDialog">
+    <div class="quiz-top">
+      <span class="el-badge" id="quizEl">火</span>
+      <div class="quiz-meta">
+        <b id="quizContext">召唤 · 焰牙峡谷</b>
+        <small id="quizDiff">简单 · 数与式</small>
+      </div>
+      <div class="quiz-clock"><span id="quizTimer">45</span><small>秒</small></div>
+    </div>
+    <div class="quiz-stem" id="quizStem"></div>
+    <div class="quiz-options" id="quizOptions"></div>
+    <div class="quiz-feedback" id="quizFeedback" hidden></div>
+    <div class="quiz-tools">
+      <button class="ghost-btn tiny" id="quizInsight" type="button" hidden>✧ 启示 · 验证一个选项</button>
+      <button class="ghost-btn tiny quiz-report-btn" id="quizReportBtn" type="button" aria-expanded="false">⚑ 题目报错</button>
+    </div>
+    <form class="quiz-report" id="quizReportPanel" hidden>
+      <div class="quiz-report-head">
+        <b>这道题哪里有问题？</b>
+        <small>提交后老师会看到，不影响本次答题</small>
+      </div>
+      <div class="quiz-report-types" id="quizReportTypes" role="radiogroup" aria-label="报错类型">
+        <label><input type="radio" name="quizReportType" value="image_missing"><span>多图 / 缺图</span></label>
+        <label><input type="radio" name="quizReportType" value="garbled"><span>乱码</span></label>
+        <label><input type="radio" name="quizReportType" value="option_wrong"><span>选项不对</span></label>
+        <label><input type="radio" name="quizReportType" value="other"><span>其他</span></label>
+      </div>
+      <label class="quiz-report-note">补充说明（可选）
+        <textarea id="quizReportDesc" rows="2" maxlength="2000" placeholder="例如：第二张图没显示 / 选项 B 有乱码"></textarea>
+      </label>
+      <div class="quiz-report-foot">
+        <span class="quiz-report-status" id="quizReportStatus" role="status"></span>
+        <button class="ghost-btn tiny" id="quizReportCancel" type="button">收起</button>
+        <button class="primary-btn tiny" id="quizReportSubmit" type="submit">提交报错</button>
+      </div>
+    </form>
+    <div class="dialog-foot">
+      <button class="primary-btn" id="quizContinue" type="button" hidden>继续 →</button>
+    </div>
+    <div class="quiz-progress"><i id="quizProgress"></i></div>
+  </dialog>
+
+  <!-- 战斗 -->
+  <dialog class="dialog battle-dialog" id="battleDialog">
+    <div class="dialog-head">
+      <span class="dialog-kicker">BATTLE</span>
+      <h2 id="battleTitle">领地争夺</h2>
+      <p class="dialog-copy" id="battleCopy"></p>
+    </div>
+    <div class="battle-arena">
+      <div class="fighter" id="fighterA"></div>
+      <div class="versus" id="versusBadge"><span>VS</span></div>
+      <div class="fighter" id="fighterD"></div>
+    </div>
+    <p class="battle-rule">战斗规则：双方各出手一次（不是反复对砍）。有先制的一方先打，对方没倒才反击；都没先制则同时出手——所以可能同归于尽。下面逐步记录每一手打在哪一层。</p>
+    <ol class="battle-log" id="battleLog" aria-live="polite"></ol>
+    <div class="race-panel" id="racePanel"></div>
+    <p class="reveal-note" id="revealNote"></p>
+    <div class="item-select" id="itemSelect"></div>
+    <div class="battle-result" id="battleResult" hidden></div>
+    <div class="dialog-foot">
+      <button class="ghost-btn foot-left" id="battlePeek" type="button">◱ 收起·查看棋盘</button>
+      <button class="ghost-btn" id="battleCancel" type="button">取消</button>
+      <button class="primary-btn" id="battleStart" type="button">开战</button>
+      <button class="primary-btn" id="battleDone" type="button" hidden>收下战果</button>
+    </div>
+  </dialog>
+
+  <!-- 地块详情 -->
+  <dialog class="dialog tile-dialog" id="tileDialog">
+    <div class="dialog-head">
+      <span class="dialog-kicker" id="tileKicker">LAND</span>
+      <h2 id="tileTitle">领地</h2>
+      <p class="dialog-copy" id="tileCopy"></p>
+    </div>
+    <div id="tileBody" class="tile-body"></div>
+    <div class="dialog-foot">
+      <button class="ghost-btn foot-left is-danger" id="tileDiscard" type="button" hidden>弃掉这张</button>
+      <button class="ghost-btn" id="tileClose" type="button">关闭</button>
+    </div>
+  </dialog>
+
+  <!-- 结算 -->
+  <dialog class="dialog parchment" id="overDialog">
+    <div class="dialog-head">
+      <span class="dialog-kicker">THE END</span>
+      <h2 id="overTitle">远征结束</h2>
+      <p class="dialog-copy" id="overCopy"></p>
+    </div>
+    <div class="report-grid" id="reportGrid"></div>
+    <div class="ranking" id="ranking"></div>
+    <div class="report-wrong" id="reportWrong"></div>
+    <div class="dialog-foot">
+      <button class="ghost-btn" id="reviewWrongBtn" type="button">错题回顾</button>
+      <button class="ghost-btn" id="reportExport" type="button">导出错题 Word</button>
+      <button class="ghost-btn" id="reportCopy" type="button">复制报告</button>
+      <button class="primary-btn" id="overAgain" type="button">再来一局</button>
+    </div>
+  </dialog>
+
+  <div class="peek-bar" id="peekBar" hidden>
+    <span class="peek-label" id="peekLabel">面板已收起</span>
+    <button class="peek-restore" id="peekRestore" type="button" title="展开面板，继续对决" aria-label="展开面板">
+      <span class="peek-ico" aria-hidden="true">⤢</span>
+      <span class="peek-txt">展开面板 · 继续对决</span>
+    </button>
+  </div>
+
+  <div class="toast-layer" id="toastLayer" aria-live="polite"></div>
+  <div class="notify-layer" id="notifyLayer" aria-live="polite" aria-label="事件通知"></div>
+
+<script src="mode.js"></script><script src="demo-bank.js"></script><script src="app.js"></script>
+
+  <!-- 设备不支持自动转屏（典型是 iPhone）时的兜底说明 -->
+  <dialog class="dialog rotate-help-dialog" id="rotateHelpDialog">
+    <div class="dialog-head">
+      <span class="dialog-kicker">LANDSCAPE · 横屏</span>
+      <h2>把手机横过来玩</h2>
+      <p class="dialog-copy">这台设备不能自动转屏：先关掉手机的「竖屏锁定」，再把手机横过来拿。横过来以后棋盘、题目和选项都会宽松很多。<br>（安卓手机也可以用手机自带的旋转按钮。）</p>
+    </div>
+    <div class="dialog-foot">
+      <button class="ghost-btn" id="rotateHelpExit" type="button">退出横屏</button>
+      <button class="primary-btn" id="rotateHelpClose" type="button">知道了</button>
+    </div>
+  </dialog>
+
+</body>
+</html>

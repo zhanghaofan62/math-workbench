@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<link rel="stylesheet" href="/static/css/local-base.css">
+<script src="/static/js/local-math.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#4c1d95">
+  <title>课后学习反馈</title>
+  
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1f2937;
+      --muted: #6b7280;
+      --purple: #7c3aed;
+      --purple-deep: #6d28d9;
+      --purple-soft: #f5f3ff;
+      --line: #e7e2f6;
+      --gold: #c48a1a;
+      --green: #34755d;
+      --paper: #fff;
+      --page: #f8f6ff;
+    }
+    * { box-sizing: border-box; }
+    html { min-height: 100%; background: var(--page); }
+    body { margin: 0; color: var(--ink); font-family: Inter, Outfit, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--page); }
+    button, input, textarea { font: inherit; }
+    button { cursor: pointer; }
+    .topbar { min-height: 64px; background: #fff; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 12px max(20px, calc((100vw - 1240px) / 2)); gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
+    .brand-mark { height: 38px; width: 38px; border-radius: 10px; display: grid; place-items: center; color: white; background: linear-gradient(145deg, #8b5cf6, #6d28d9); font-size: 16px; box-shadow: 0 5px 14px #8b5cf62b; }
+    .brand-name { font-size: 14px; font-weight: 800; }
+    .top-link { color: var(--muted); text-decoration: none; font-size: 12px; padding: 8px 10px; border-radius: 7px; }
+    .top-link:hover { color: var(--purple); background: var(--purple-soft); }
+    .shell { width: min(1240px, 100%); padding: 22px 20px 48px; margin: 0 auto; }
+    .page-heading { display: flex; align-items: end; justify-content: space-between; gap: 14px; margin: 4px 0 18px; }
+    h1 { margin: 0; font-size: 21px; line-height: 1.3; color: var(--purple-deep); }
+    .page-heading p { margin: 5px 0 0; font-size: 12px; color: var(--muted); }
+    .layout { display: grid; grid-template-columns: minmax(230px, 280px) minmax(0, 1fr); align-items: start; gap: 18px; }
+    .panel { border: 1px solid var(--line); border-radius: 9px; background: var(--paper); box-shadow: 0 7px 24px #6d28d90f; }
+    .student-panel { padding: 14px; position: sticky; top: 12px; }
+    .section-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 11px; font-size: 13px; font-weight: 800; }
+    .section-title small { font-size: 10px; font-weight: 500; color: var(--muted); }
+    .search { width: 100%; height: 39px; border: 1px solid var(--line); border-radius: 7px; padding: 0 11px; outline: none; color: var(--ink); background: #fff; }
+    .search:focus, .field:focus, textarea:focus { border-color: #a78bfa; box-shadow: 0 0 0 3px #8b5cf614; }
+    .student-list { display: grid; gap: 5px; max-height: min(70vh, 680px); overflow: auto; margin-top: 9px; }
+    .student-choice { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 10px; min-height: 48px; padding: 8px 10px; border: 1px solid transparent; border-radius: 7px; background: transparent; text-align: left; color: var(--ink); }
+    .student-choice:hover { background: #faf8ff; }
+    .student-choice.active { background: var(--purple-soft); border-color: #ddd6fe; color: var(--purple-deep); }
+    .student-choice strong { display: block; font-size: 12px; }
+    .student-choice small { display: block; margin-top: 3px; font-size: 10px; color: var(--muted); }
+    .choice-arrow { color: #c4b5fd; font-size: 11px; }
+    .workspace { min-width: 0; display: grid; gap: 14px; }
+    .student-heading { padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .student-heading h2 { margin: 0; font-size: 17px; color: var(--purple-deep); }
+    .student-heading p { margin: 4px 0 0; font-size: 11px; color: var(--muted); }
+    .button { min-height: 37px; border: 1px solid var(--line); border-radius: 7px; color: var(--ink); background: #fff; padding: 0 12px; font-size: 11px; font-weight: 700; }
+    .button:hover { border-color: #c4b5fd; color: var(--purple); }
+    .button-primary { border-color: var(--purple); background: var(--purple); color: #fff; }
+    .button-primary:hover { border-color: var(--purple-deep); background: var(--purple-deep); color: #fff; }
+    .button:disabled { opacity: .55; cursor: wait; }
+    .form-panel { padding: 16px; }
+    .form-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(165px, 190px); align-items: end; gap: 12px; }
+    .label { display: block; margin-bottom: 6px; font-size: 11px; font-weight: 800; color: #4b5563; }
+    .record-hint { color: var(--muted); font-size: 10px; font-weight: 500; line-height: 1.6; }
+    .field { width: 100%; height: 39px; border: 1px solid var(--line); border-radius: 7px; padding: 0 10px; outline: none; background: #fff; color: var(--ink); }
+    textarea { width: 100%; min-height: 136px; resize: vertical; border: 1px solid var(--line); border-radius: 7px; padding: 12px; outline: none; line-height: 1.8; color: var(--ink); background: #fff; }
+    .form-panel textarea { margin-top: 12px; }
+    .form-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 11px; }
+    .status { min-height: 18px; font-size: 11px; color: var(--muted); }
+    .status.error { color: #a84242; }
+    .status.success { color: var(--green); }
+    .result-panel { padding: 15px; }
+    .report-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 11px; }
+    .report-toolbar .section-title { margin: 0; }
+    .report-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+    .save-image-button { min-height: 44px; flex: 0 0 auto; }
+    .edit-button { min-height: 44px; flex: 0 0 auto; }
+    .report-manual { display: inline-flex; align-items: center; gap: 4px; margin-left: 7px; border: 1px solid #ddd6fe; border-radius: 999px; background: #f5f3ff; padding: 2px 8px; color: #6d28d9; font-size: 9px; font-weight: 800; vertical-align: middle; }
+    .edit-form { display: grid; gap: 11px; }
+    .edit-grid { display: grid; grid-template-columns: minmax(0, 1fr) 92px 108px 108px; align-items: end; gap: 10px; }
+    .edit-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .edit-form textarea { min-height: 62px; padding: 9px 10px; font-size: 11px; line-height: 1.8; }
+    .edit-form .label small.record-hint { display: block; margin-top: 2px; font-weight: 500; }
+    .edit-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .edit-buttons { display: flex; gap: 8px; flex: 0 0 auto; }
+    .archive-actions { margin-top: 5px; display: flex; gap: 6px; flex-wrap: wrap; }
+    .archive-actions .button { min-height: 27px; padding: 0 9px; font-size: 10px; }
+    .pending { border: 1px solid #ead9b9; border-radius: 7px; padding: 12px; background: #fffaf0; color: #765623; font-size: 12px; line-height: 1.7; }
+    .report { max-width: 680px; margin: 0 auto; overflow: hidden; border: 1px solid #ddd6fe; border-radius: 8px; background: #fff; box-shadow: 0 12px 32px #6d28d914; }
+    .report-top { position: relative; padding: 19px 20px 17px; color: #fff; background: linear-gradient(118deg, #6d28d9, #7c3aed 65%, #8b5cf6); }
+    .report-top::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: linear-gradient(90deg, #ddd6fe 0 24%, #8b5cf6 24% 100%); }
+    .report-title-row { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-top: 0; }
+    .report-title { min-width: 0; margin: 0; font-size: 20px; font-weight: 800; overflow-wrap: anywhere; }
+    .report-date { flex: 0 0 auto; font-size: 11px; color: #ede9fe; }
+    .report-body { padding: 16px 18px 18px; }
+    .report-student { display: flex; align-items: center; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid #e7e2f6; }
+    .report-student-name { font-size: 14px; font-weight: 800; color: var(--purple-deep); }
+    .report-student-meta { font-size: 10px; color: var(--muted); }
+    .report-topic { margin: 13px 0 0; padding: 10px 12px; border-left: 3px solid #7c3aed; background: #f5f3ff; color: #4c1d95; font-size: 14px; font-weight: 800; line-height: 1.6; }
+    .report-section { margin-top: 15px; }
+    .report-section h3 { display: flex; align-items: center; gap: 7px; margin: 0 0 7px; color: #6d28d9; font-size: 11px; font-weight: 800; }
+    .report-section h3 i { width: 14px; color: #7c3aed; text-align: center; }
+    .report-copy { margin: 0; color: #4b5563; font-size: 11px; line-height: 1.8; white-space: pre-line; overflow-wrap: anywhere; }
+    .report-copy.parent-feedback { line-height: 1.9; }
+    .rating-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 9px; margin-top: 13px; }
+    .rating { padding: 9px 11px; border: 1px solid #f0edfa; border-radius: 7px; background: #faf8ff; }
+    .rating-label { color: var(--muted); font-size: 10px; }
+    .stars { margin-top: 5px; color: var(--gold); font-size: 14px; letter-spacing: 2px; white-space: nowrap; }
+    .stars .empty { color: #ddd6fe; }
+    .tag-list { display: flex; flex-wrap: wrap; gap: 5px; }
+    .tag { border: 1px solid #e7e2f6; border-radius: 5px; background: #f5f3ff; padding: 4px 7px; color: #6d28d9; font-size: 10px; line-height: 1.35; }
+    .tag.weak { color: #9b503e; border-color: #eed8cf; background: #fff8f5; }
+    .future-list { display: grid; gap: 5px; counter-reset: lesson; }
+    .future-item { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 7px; padding: 7px 9px; border-radius: 6px; background: #f5f3ff; color: #4c3a5d; font-size: 10px; line-height: 1.6; }
+    .future-item::before { counter-increment: lesson; content: counter(lesson, decimal-leading-zero); color: #8b5cf6; font-size: 9px; font-weight: 800; }
+    .archive-panel { padding: 15px; }
+    .archive-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .archive-block { min-width: 0; border: 1px solid #f0edfa; border-radius: 7px; padding: 11px; }
+    .archive-block h3 { margin: 0 0 8px; color: #4c1d95; font-size: 11px; }
+    .archive-list { display: grid; gap: 6px; max-height: 330px; overflow: auto; }
+    .archive-item { padding: 8px 0; border-top: 1px solid #f0edfa; font-size: 10px; line-height: 1.65; }
+    .archive-item:first-child { border-top: 0; padding-top: 0; }
+    .archive-date { color: #7c3aed; font-weight: 800; }
+    .archive-muted { color: var(--muted); }
+    .archive-text { margin-top: 3px; color: #4b5563; white-space: pre-line; overflow-wrap: anywhere; }
+    .archive-details { border-top: 1px solid #f0edfa; padding-top: 7px; }
+    .archive-details summary { color: #4b5563; cursor: pointer; }
+    .empty { color: #6b7280; font-size: 11px; line-height: 1.7; }
+    .hidden { display: none !important; }
+    @media (max-width: 760px) {
+      .topbar { min-height: 58px; padding: 9px 14px; }
+      .shell { padding: 14px 12px 32px; }
+      .page-heading { margin: 2px 2px 12px; }
+      h1 { font-size: 18px; }
+      .page-heading p { font-size: 10px; }
+      .layout { display: block; }
+      .student-panel { position: static; padding: 11px; margin-bottom: 11px; }
+      .layout.has-student .student-panel { display: none; }
+      .student-list { grid-template-columns: 1fr 1fr; max-height: 235px; }
+      .student-choice { min-height: 44px; padding: 7px 8px; }
+      .workspace { gap: 10px; }
+      .student-heading { padding: 12px; }
+      .form-panel, .result-panel, .archive-panel { padding: 12px; }
+      .report-toolbar { align-items: start; }
+      .report-actions { justify-content: flex-end; }
+      .save-image-button, .edit-button { padding: 0 9px; font-size: 10px; }
+      .edit-grid { grid-template-columns: 1fr 1fr; }
+      .edit-grid > :first-child { grid-column: 1 / -1; }
+      .edit-pair { grid-template-columns: 1fr; }
+      .edit-form textarea { min-height: 62px; }
+      .edit-footer { align-items: start; flex-direction: column; }
+      .edit-buttons { width: 100%; }
+      .edit-buttons .button { flex: 1; min-height: 43px; }
+      .form-grid { grid-template-columns: minmax(0, 1fr) 138px; gap: 8px; }
+      textarea { min-height: 130px; }
+      .form-footer { align-items: start; flex-direction: column; }
+      .form-footer .button { width: 100%; min-height: 43px; }
+      .report-top { padding: 16px 14px 14px; }
+      .report-title { font-size: 17px; }
+      .report-date { font-size: 10px; }
+      .report-body { padding: 13px 13px 15px; }
+      .archive-grid { grid-template-columns: 1fr; }
+      .archive-list { max-height: 280px; }
+    }
+    @media (max-width: 370px) {
+      .form-grid { grid-template-columns: 1fr; }
+      .student-list { grid-template-columns: 1fr; }
+      .rating-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><div class="brand-mark"><i class="fa-solid fa-book-open" aria-hidden="true"></i></div><div><div class="brand-name">课后学习反馈</div></div></div>
+    <div style="display:flex;align-items:center;gap:10px">
+      <a class="top-link" href="/growth-timeline" target="_blank" rel="noopener"><i class="fa-solid fa-timeline" aria-hidden="true"></i> 成长时间线</a>
+      <a class="top-link" href="/game-admin"><i class="fa-solid fa-chart-line" aria-hidden="true"></i> 学情管理</a>
+    </div>
+  </header>
+  <main class="shell">
+    <div class="page-heading"><div><h1>课后反馈记录</h1><p>按学生和上课日期归档</p></div><div id="pageState" class="status" role="status"></div></div>
+    <div id="layout" class="layout">
+      <aside class="panel student-panel" aria-label="学生列表">
+        <h2 class="section-title">选择学生 <small id="studentCount"></small></h2>
+        <input id="studentSearch" class="search" type="search" placeholder="搜索学生姓名" autocomplete="off" aria-label="搜索学生">
+        <div id="studentList" class="student-list"></div>
+      </aside>
+      <div id="workspace" class="workspace hidden">
+        <section class="panel student-heading">
+          <div><h2 id="studentName"></h2><p id="studentMeta"></p></div>
+          <button id="changeStudent" type="button" class="button"><i class="fa-solid fa-users" aria-hidden="true"></i> 更换学生</button>
+        </section>
+        <section class="panel form-panel">
+          <h2 class="section-title">本节课反馈 <small>AI 只整理你的原始记录，不额外添加建议</small></h2>
+          <form id="feedbackForm">
+            <div class="form-grid">
+              <label><span class="label">上课日期</span><input id="lessonDate" class="field" type="date" required></label>
+              <label><span class="label">本节掌握度（%）<small class="record-hint">家长时间线的小进度条按它显示</small></span><input id="masteryPercent" class="field" type="number" min="0" max="100" step="1" inputmode="numeric" placeholder="85" required></label>
+            </div>
+            <p style="margin:8px 0 0;color:var(--muted);font-size:11px;line-height:1.7">日期代表本次实际授课；同日再次提交会更新当天记录与掌握度。</p>
+            <label><span class="label" style="margin-top:13px">课堂记录 <span class="record-hint">（本节内容、本节重点知识点、未掌握知识点、薄弱题型、课堂表现、作业、下节安排、打星）</span></span><textarea id="rawText" maxlength="12000" required placeholder="可以按上面的提示记录，想到什么先写什么"></textarea></label>
+            <div class="form-footer"><div id="formStatus" class="status" role="status"></div><button id="submitFeedback" type="submit" class="button button-primary"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> 整理并保存反馈</button></div>
+          </form>
+        </section>
+        <section id="resultSection" class="panel result-panel hidden">
+          <div class="report-toolbar"><h2 class="section-title">家长反馈预览</h2><div class="report-actions"><button id="editFeedback" class="button edit-button" type="button" hidden><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> 编辑反馈</button><button id="saveFeedbackImage" class="button button-primary save-image-button" type="button" hidden><i class="fa-solid fa-image" aria-hidden="true"></i> 保存反馈图片</button></div></div>
+          <div id="resultContent"></div>
+          <form id="editForm" class="edit-form hidden" novalidate>
+            <div class="edit-grid">
+              <label><span class="label">本节课程</span><input id="editTopic" class="field" type="text" maxlength="500" autocomplete="off"></label>
+              <label><span class="label">掌握度（%）</span><input id="editMastery" class="field" type="number" min="0" max="100" step="1" inputmode="numeric" placeholder="85"></label>
+              <label><span class="label">计算能力星级</span><select id="editCalcStars" class="field"></select></label>
+              <label><span class="label">课堂表现星级</span><select id="editPerfStars" class="field"></select></label>
+            </div>
+            <label><span class="label">学习反馈（家长版）<small class="record-hint">改完后按原样保存；重新提交课堂记录会重新生成并覆盖这里的修改。</small></span><textarea id="editParentFeedback" maxlength="1000" rows="5"></textarea></label>
+            <div class="edit-pair">
+              <label><span class="label">本节重点知识点<small class="record-hint">每行一个，留空表示不显示</small></span><textarea id="editFocusPoints" rows="4"></textarea></label>
+              <label><span class="label">薄弱题型<small class="record-hint">每行一个，留空表示不显示</small></span><textarea id="editWeakTypes" rows="4"></textarea></label>
+            </div>
+            <label><span class="label">作业安排<small class="record-hint">留空表示不显示作业</small></span><textarea id="editHomework" rows="2"></textarea></label>
+            <label><span class="label">后续课程计划<small class="record-hint">每行一节，最多 6 节；留空的行会被跳过</small></span><textarea id="editNextTopics" rows="3"></textarea></label>
+            <div class="edit-footer"><div id="editStatus" class="status" role="status"></div><div class="edit-buttons"><button id="cancelEdit" class="button" type="button">取消</button><button id="saveEdit" class="button button-primary" type="submit"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> 保存修改</button></div></div>
+          </form>
+        </section>
+        <section class="panel archive-panel">
+          <h2 class="section-title">学生学情档案 <small id="archiveSummary"></small></h2>
+          <div id="archiveContent" class="archive-grid"><p class="empty">正在读取档案…</p></div>
+        </section>
+      </div>
+    </div>
+  </main>
+  
+  <script>
+    (() => {
+      'use strict';
+      const $ = (id) => document.getElementById(id);
+      const state = { students: [], selectedId: 0, detail: null, feedback: null, editing: false };
+      const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+      const linesOf = (value) => String(value || '').split(/[\r\n]+/).map((item) => item.trim()).filter(Boolean);
+      const starOptions = (selected) => [0,1,2,3,4,5].map((value) => `<option value="${value}"${Number(selected) === value ? ' selected' : ''}>${value} 星</option>`).join('');
+      async function api(path, options = {}) {
+        const response = await fetch(path, {cache: 'no-store', ...options, headers: {'Content-Type':'application/json', ...(options.headers || {})}});
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.detail || '请求失败，请稍后重试');
+        return data;
+      }
+      function setStatus(node, message, tone = '') { node.textContent = message || ''; node.className = `status${tone ? ` ${tone}` : ''}`; }
+      function setPageState(message, tone = '') { setStatus($('pageState'), message, tone); }
+      function renderStudents() {
+        const term = $('studentSearch').value.trim().toLocaleLowerCase();
+        const rows = state.students.filter((item) => !term || item.name.toLocaleLowerCase().includes(term));
+        $('studentCount').textContent = `${rows.length} / ${state.students.length}`;
+        $('studentList').innerHTML = rows.length ? rows.map((item) => `<button type="button" class="student-choice${Number(item.id) === state.selectedId ? ' active' : ''}" data-student="${Number(item.id)}"><span><strong>${esc(item.name)}</strong><small>${esc([item.grade, item.class_name].filter(Boolean).join(' · ') || '学生档案')}</small></span><i class="fa-solid fa-chevron-right choice-arrow" aria-hidden="true"></i></button>`).join('') : '<p class="empty">没有匹配的学生</p>';
+        $('studentList').querySelectorAll('[data-student]').forEach((button) => button.addEventListener('click', () => selectStudent(Number(button.dataset.student))));
+      }
+      function stars(value) {
+        const count = Math.max(0, Math.min(5, Number(value) || 0));
+        return `<span class="stars" aria-label="${count} 星">${'★'.repeat(count)}<span class="empty">${'☆'.repeat(5-count)}</span></span>`;
+      }
+      function renderReport(feedback) {
+        const data = feedback?.structured || {};
+        const student = state.detail?.student || {};
+        const focusPoints = Array.isArray(data.lesson_focus_knowledge_points) ? data.lesson_focus_knowledge_points : [];
+        const types = Array.isArray(data.weak_question_types) ? data.weak_question_types : [];
+        const next = Array.isArray(data.next_lesson_topics) ? data.next_lesson_topics : [];
+        const section = (title, icon, body) => `<section class="report-section"><h3><i class="fa-solid ${icon}" aria-hidden="true"></i>${title}</h3>${body}</section>`;
+        const copy = (value) => `<p class="report-copy">${esc(value || '本次未填写')}</p>`;
+        const feedbackCopy = (value) => {
+          const text = String(value || '本次未填写').trim();
+          const paragraphs = text.split(/\n+/).map((line) => line.trim()).filter(Boolean);
+          const lines = paragraphs.length ? paragraphs : [text];
+          const html = lines.map((line) => {
+            const sentences = line.match(/[^。！？!?]+[。！？!?]*/g) || [line];
+            return sentences.map((part) => esc(part.trim())).filter(Boolean).join('<br>');
+          }).filter(Boolean).join('<br>');
+          return `<p class="report-copy parent-feedback">${html}</p>`;
+        };
+        state.editing = false;
+        $('editForm').classList.add('hidden');
+        $('resultContent').classList.remove('hidden');
+        $('resultSection').classList.remove('hidden');
+        $('saveFeedbackImage').hidden = feedback?.status !== 'completed';
+        $('editFeedback').hidden = feedback?.status !== 'completed';
+        $('resultContent').innerHTML = feedback?.status === 'completed' ? `<article class="report">
+          <header class="report-top"><div class="report-title-row"><h2 class="report-title">${esc(student.name || '学生')} - 课后学习反馈</h2><time class="report-date">${esc(feedback.lesson_date)}</time></div></header>
+          <div class="report-body"><div class="report-student"><span class="report-student-meta">${esc([student.grade, student.class_name].filter(Boolean).join(' · '))}</span>${data.manually_edited ? '<span class="report-manual"><i class="fa-solid fa-pen" aria-hidden="true"></i> 手动编辑</span>' : ''}</div>
+            <p class="report-topic">${esc(data.course_topic || '本节课程')}</p>
+            <div class="rating-row"><div class="rating"><div class="rating-label">本节掌握度</div><div style="margin-top:5px;font-size:14px;font-weight:800;color:#4c1d95">${feedback && feedback.mastery_percent != null ? feedback.mastery_percent + '%' : '未录入'}</div></div><div class="rating"><div class="rating-label">计算能力</div>${stars(data.calculation_ability_stars)}</div><div class="rating"><div class="rating-label">课堂表现</div>${stars(data.classroom_performance_stars)}</div></div>
+            ${section('学习反馈', 'fa-comment-dots', feedbackCopy(data.parent_feedback))}
+            ${section('本节重点知识点', 'fa-bullseye', focusPoints.length ? `<div class="tag-list">${focusPoints.map((item) => `<span class="tag">${esc(item)}</span>`).join('')}</div>` : '<p class="report-copy">本节暂未单独提炼重点知识点</p>')}
+            ${section('薄弱题型', 'fa-list-check', types.length ? `<div class="tag-list">${types.map((item) => `<span class="tag">${esc(item)}</span>`).join('')}</div>` : '<p class="report-copy">本次未记录薄弱题型</p>')}
+            ${section('作业安排', 'fa-pencil', copy(data.homework))}
+            ${section(next.length === 3 ? '后续三节课计划' : '后续课程计划', 'fa-calendar-days', `<div class="future-list">${next.map((item) => `<div class="future-item">${esc(item)}</div>`).join('')}</div>`)}
+          </div></article>` : `<div class="pending"><strong>这条反馈已保存，AI 整理待重试。</strong><p class="archive-text">${esc(feedback?.error_message || '原始输入已保留，课程进度尚未更新。')}</p><button id="retryFeedback" class="button" type="button"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i> 重试整理</button></div>`;
+        $('retryFeedback')?.addEventListener('click', () => retryFeedback(feedback));
+      }
+      function renderArchive(detail) {
+        const lessons = Array.isArray(detail.lessons) ? detail.lessons : [];
+        const feedbacks = Array.isArray(detail.feedbacks) ? detail.feedbacks : [];
+        const wrong = Array.isArray(detail.wrong_questions) ? detail.wrong_questions : [];
+        const submissions = Array.isArray(detail.submissions) ? detail.submissions : [];
+        const weakQuestionTypes = Array.isArray(detail.weak_question_type_summary) ? detail.weak_question_type_summary : [];
+        $('archiveSummary').textContent = `${feedbacks.length} 条反馈 · ${lessons.filter((item) => item.lesson_date).length} 节课程 · ${Number(detail.wrong_question_count || 0)} 道历史错题`;
+        const lessonHtml = lessons.length ? lessons.map((item, index) => `<div class="archive-item"><span class="archive-date">${esc(item.lesson_date || (item.is_forecast ? `后续计划 ${item.plan_slot || index + 1}` : '既有课程'))}</span><div class="archive-text"><strong>${esc(item.actual || item.planned || '未填写课程内容')}</strong>${item.lesson_focus_knowledge_points?.length ? `<br><span class="archive-muted">本节重点：${esc(item.lesson_focus_knowledge_points.join('、'))}</span>` : ''}${item.weak_question_types?.length ? `<br><span class="archive-muted">薄弱题型：${esc(item.weak_question_types.join('、'))}</span>` : ''}${item.learning_status ? `<br>${esc(item.learning_status)}` : ''}${item.performance_summary ? `<br>${esc(item.performance_summary)}` : ''}</div></div>`).join('') : '<p class="empty">暂无课程记录</p>';
+        const feedbackHtml = feedbacks.length ? feedbacks.map((item) => `<div class="archive-item"><span class="archive-date">${esc(item.lesson_date)} · ${item.status === 'completed' ? '已整理' : '待整理'}${item.structured?.manually_edited ? ' · 手动修改' : ''}</span><div class="archive-text">${esc(item.structured?.course_topic || (item.status === 'pending' ? 'AI 整理待重试' : ''))}</div><div class="archive-actions">${item.status === 'pending' ? `<button class="button retry-old" type="button" data-id="${Number(item.id)}">重试整理</button>` : `<button class="button view-old" type="button" data-id="${Number(item.id)}">查看 / 编辑</button>`}</div></div>`).join('') : '<p class="empty">暂无课后反馈</p>';
+        const weakHtml = (detail.weak_points || []).filter((item) => item.status === 'confirmed').map((item) => `<span class="tag weak">${esc(item.point_path || item.original_tag)}</span>`).join('') || '<span class="empty">暂无已确认薄弱知识点</span>';
+        const weakQuestionTypeHtml = weakQuestionTypes.length ? weakQuestionTypes.map((item) => `<div class="archive-item"><span class="archive-date">${Number(item.count) || 0} 节课</span><div class="archive-text"><strong>${esc(item.name)}</strong><br><span class="archive-muted">最近记录：${esc(item.last_seen || '日期未知')}</span></div></div>`).join('') : '<p class="empty">AI 识别出的薄弱题型会按每次反馈日期持续汇总</p>';
+        const wrongHtml = wrong.length ? wrong.slice(0, 40).map((item) => `<div class="archive-item"><span class="archive-date">${esc(item.last_wrong_date || '历史错题')} · ${Number(item.wrong_count || 1)} 次</span><div class="archive-text">${esc(item.question?.content || '题目内容不可用')}<br><span class="archive-muted">${esc((item.question?.knowledge_points || []).join(' · '))}</span></div></div>`).join('') : '<p class="empty">暂无未掌握错题记录</p>';
+        const submissionHtml = submissions.length ? submissions.map((item) => `<details class="archive-details"><summary>${esc(item.date)} · ${esc(item.bank_name || item.bank_id || '练习')} · ${esc(item.score || '成绩未记录')}</summary><div class="archive-text">${(item.wrong_entries || []).length ? item.wrong_entries.map((entry) => `第 ${esc(entry.original_number || '?')} 题：${esc(entry.question_text || '题目内容不可用')}`).join('\n\n') : '无错题记录'}</div></details>`).join('') : '<p class="empty">暂无导入练习记录</p>';
+        $('archiveContent').innerHTML = `<section class="archive-block"><h3>课程进度</h3><div class="archive-list">${lessonHtml}</div><h3 style="margin-top:12px">累计薄弱题型</h3><div class="archive-list">${weakQuestionTypeHtml}</div><h3 style="margin-top:12px">当前薄弱知识点</h3><div class="tag-list">${weakHtml}</div></section><section class="archive-block"><h3>反馈历史</h3><div class="archive-list">${feedbackHtml}</div><details class="archive-details"><summary>练习与错题完整历史</summary><div class="archive-list" style="margin-top:8px">${submissionHtml}${wrongHtml}</div></details></section>`;
+        $('archiveContent').querySelectorAll('.retry-old').forEach((button) => button.addEventListener('click', () => {
+          const record = feedbacks.find((item) => Number(item.id) === Number(button.dataset.id));
+          if (record) retryFeedback(record);
+        }));
+        $('archiveContent').querySelectorAll('.view-old').forEach((button) => button.addEventListener('click', () => {
+          const record = feedbacks.find((item) => Number(item.id) === Number(button.dataset.id));
+          if (!record) return;
+          state.feedback = record;
+          renderReport(record);
+          openEdit(record);
+          $('resultSection').scrollIntoView({behavior:'smooth', block:'start'});
+        }));
+      }
+      async function selectStudent(studentId) {
+        state.selectedId = studentId;
+        state.detail = null;
+        state.feedback = null;
+        renderStudents();
+        $('workspace').classList.remove('hidden');
+        $('layout').classList.add('has-student');
+        $('studentName').textContent = '正在读取学生档案…';
+        $('archiveContent').innerHTML = '<p class="empty">正在读取档案…</p>';
+        $('resultSection').classList.add('hidden');
+        state.editing = false;
+        $('editForm').classList.add('hidden');
+        $('resultContent').classList.remove('hidden');
+        $('editFeedback').hidden = true;
+        $('rawText').value = '';
+        $('formStatus').textContent = '';
+        try {
+          const data = await api(`/api/module5-feedback/students/${studentId}`);
+          if (state.selectedId !== studentId) return;
+          state.detail = data;
+          $('studentName').textContent = data.student.name;
+          $('studentMeta').textContent = [data.student.grade, data.student.class_name].filter(Boolean).join(' · ') || '学生学情档案';
+          $('lessonDate').value = state.today;
+          renderArchive(data);
+          const latest = data.feedbacks?.[0];
+          if (latest) { state.feedback = latest; renderReport(latest); }
+          if (window.matchMedia('(max-width: 760px)').matches) $('workspace').scrollIntoView({behavior:'smooth', block:'start'});
+        } catch (error) {
+          $('archiveContent').innerHTML = `<p class="status error">${esc(error.message)}</p>`;
+        }
+      }
+      async function submitFeedback(event) {
+        event.preventDefault();
+        if (!state.selectedId) return;
+        const rawText = $('rawText').value.trim();
+        if (!rawText) { setStatus($('formStatus'), '请先输入本节课记录。', 'error'); return; }
+        const masteryRaw = $('masteryPercent').value.trim();
+        if (masteryRaw === '') { setStatus($('formStatus'), '请填写本节掌握度（0-100）。', 'error'); $('masteryPercent').focus(); return; }
+        const masteryPercent = Number(masteryRaw);
+        if (!Number.isFinite(masteryPercent) || masteryPercent < 0 || masteryPercent > 100) {
+          setStatus($('formStatus'), '掌握度必须是 0-100 的整数。', 'error'); $('masteryPercent').focus(); return;
+        }
+        const button = $('submitFeedback');
+        button.disabled = true;
+        button.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> 正在整理并保存';
+        setStatus($('formStatus'), '正在按你的原始记录整理家长反馈并更新课程档案…');
+        try {
+          const data = await api(`/api/module5-feedback/students/${state.selectedId}/feedback`, {method:'POST', body:JSON.stringify({lesson_date:$('lessonDate').value, raw_text:rawText, mastery_percent:masteryPercent})});
+          state.feedback = data.feedback;
+          if (data.status === 'completed') setStatus($('formStatus'), '已整理并写入学生档案。', 'success');
+          else setStatus($('formStatus'), data.feedback?.error_message || '原始反馈已保存，AI 整理待重试。', 'error');
+          const refreshed = await api(`/api/module5-feedback/students/${state.selectedId}`);
+          state.detail = refreshed;
+          renderArchive(refreshed);
+          renderReport(data.feedback);
+        } catch (error) { setStatus($('formStatus'), error.message, 'error'); }
+        finally { button.disabled = false; button.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> 整理并保存反馈'; }
+      }
+      async function retryFeedback(record) {
+        if (!record?.id || !state.selectedId) return;
+        setStatus($('formStatus'), '正在重试 AI 整理…');
+        try {
+          const data = await api(`/api/module5-feedback/students/${state.selectedId}/feedback/${record.id}/retry`, {method:'POST', body:'{}'});
+          state.feedback = data.feedback;
+          const refreshed = await api(`/api/module5-feedback/students/${state.selectedId}`);
+          state.detail = refreshed;
+          renderArchive(refreshed);
+          renderReport(data.feedback);
+          setStatus($('formStatus'), data.status === 'completed' ? '已整理并更新课程档案。' : (data.feedback?.error_message || '仍待整理，原始输入已保留。'), data.status === 'completed' ? 'success' : 'error');
+        } catch (error) { setStatus($('formStatus'), error.message, 'error'); }
+      }
+      function openEdit(record) {
+        if (!record?.id || record.status !== 'completed') return;
+        const data = record.structured || {};
+        state.feedback = record;
+        state.editing = true;
+        $('editTopic').value = data.course_topic || '';
+        $('editMastery').value = record.mastery_percent == null ? '' : record.mastery_percent;
+        $('editCalcStars').innerHTML = starOptions(data.calculation_ability_stars);
+        $('editPerfStars').innerHTML = starOptions(data.classroom_performance_stars);
+        $('editParentFeedback').value = data.parent_feedback || '';
+        $('editFocusPoints').value = (Array.isArray(data.lesson_focus_knowledge_points) ? data.lesson_focus_knowledge_points : []).join('\n');
+        $('editWeakTypes').value = (Array.isArray(data.weak_question_types) ? data.weak_question_types : []).join('\n');
+        $('editHomework').value = data.homework || '';
+        $('editNextTopics').value = (Array.isArray(data.next_lesson_topics) ? data.next_lesson_topics : []).join('\n');
+        setStatus($('editStatus'), '');
+        $('resultContent').classList.add('hidden');
+        $('editForm').classList.remove('hidden');
+        $('editFeedback').hidden = true;
+        $('saveFeedbackImage').hidden = true;
+        $('resultSection').classList.remove('hidden');
+        $('resultSection').scrollIntoView({behavior:'smooth', block:'nearest'});
+        $('editParentFeedback').focus({preventScroll: true});
+      }
+      function closeEdit() {
+        state.editing = false;
+        $('editForm').classList.add('hidden');
+        $('resultContent').classList.remove('hidden');
+        const completed = state.feedback?.status === 'completed';
+        $('editFeedback').hidden = !completed;
+        $('saveFeedbackImage').hidden = !completed;
+        setStatus($('editStatus'), '');
+      }
+      async function saveEdit(event) {
+        event.preventDefault();
+        if (!state.editing || !state.selectedId || !state.feedback?.id) return;
+        const payload = {
+          course_topic: $('editTopic').value.trim(),
+          mastery_percent: $('editMastery').value.trim() === '' ? null : Number($('editMastery').value),
+          calculation_ability_stars: Number($('editCalcStars').value || 0),
+          classroom_performance_stars: Number($('editPerfStars').value || 0),
+          parent_feedback: $('editParentFeedback').value.trim(),
+          lesson_focus_knowledge_points: linesOf($('editFocusPoints').value),
+          weak_question_types: linesOf($('editWeakTypes').value),
+          homework: $('editHomework').value.trim(),
+          next_lesson_topics: linesOf($('editNextTopics').value),
+        };
+        if (!payload.course_topic) { setStatus($('editStatus'), '本节课程不能为空。', 'error'); return; }
+        if (!payload.parent_feedback) { setStatus($('editStatus'), '学习反馈不能为空。', 'error'); return; }
+        if (!payload.next_lesson_topics.length) { setStatus($('editStatus'), '后续课程计划至少保留一节。', 'error'); return; }
+        const button = $('saveEdit');
+        button.disabled = true;
+        button.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> 正在保存';
+        setStatus($('editStatus'), '正在保存手动修改并同步学生档案…');
+        try {
+          const data = await api(`/api/module5-feedback/students/${state.selectedId}/feedback/${state.feedback.id}`, {method:'PATCH', body:JSON.stringify(payload)});
+          const refreshed = await api(`/api/module5-feedback/students/${state.selectedId}`);
+          state.detail = refreshed;
+          state.feedback = (refreshed.feedbacks || []).find((item) => Number(item.id) === Number(data.feedback?.id)) || data.feedback;
+          renderArchive(refreshed);
+          renderReport(state.feedback);
+          setStatus($('formStatus'), `已保存 ${state.feedback?.lesson_date || ''} 的手动修改，学生档案同步更新。`, 'success');
+        } catch (error) {
+          setStatus($('editStatus'), error.message, 'error');
+        } finally {
+          button.disabled = false;
+          button.innerHTML = '<i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> 保存修改';
+        }
+      }
+      async function saveFeedbackImage() {
+        const report = $('resultContent').querySelector('.report');
+        if (!report || typeof window.html2canvas !== 'function') {
+          setStatus($('formStatus'), '图片生成组件暂不可用，请刷新页面后重试。', 'error');
+          return;
+        }
+        const button = $('saveFeedbackImage');
+        button.disabled = true;
+        setStatus($('formStatus'), '正在生成高清反馈图片…');
+        try {
+          const canvas = await window.html2canvas(report, {
+            backgroundColor: '#ffffff',
+            scale: Math.min(3, Math.max(2, window.devicePixelRatio || 1)),
+            useCORS: false,
+            logging: false,
+            scrollX: 0,
+            scrollY: -window.scrollY,
+          });
+          const blob = await new Promise((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error('图片编码失败')), 'image/png'));
+          const studentName = String(state.detail?.student?.name || '学生').replace(/[\\/:*?"<>|]/g, '_');
+          const date = String(state.feedback?.lesson_date || $('lessonDate').value || '');
+          const filename = `${studentName}-${date}-课后反馈.png`;
+          const file = new File([blob], filename, {type: 'image/png', lastModified: Date.now()});
+          if (navigator.share && navigator.canShare && navigator.canShare({files: [file]})) {
+            try {
+              await navigator.share({files: [file], title: `${studentName}课后反馈`, text: '课后学习反馈'});
+              setStatus($('formStatus'), '已打开系统分享菜单，可选择“存储图像”保存到相册。', 'success');
+            } catch (error) {
+              if (error?.name === 'AbortError') {
+                setStatus($('formStatus'), '已取消分享，图片没有保存。');
+              } else {
+                throw error;
+              }
+            }
+          } else {
+            const url = URL.createObjectURL(blob);
+            const anchor = document.createElement('a');
+            anchor.href = url;
+            anchor.download = filename;
+            anchor.click();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+            setStatus($('formStatus'), '反馈图片已下载，请从浏览器下载项打开并存入相册。', 'success');
+          }
+        } catch (error) {
+          setStatus($('formStatus'), error.message || '反馈图片生成失败，请重试。', 'error');
+        } finally {
+          button.disabled = false;
+        }
+      }
+      $('studentSearch').addEventListener('input', renderStudents);
+      $('feedbackForm').addEventListener('submit', submitFeedback);
+      $('editFeedback').addEventListener('click', () => openEdit(state.feedback));
+      $('editForm').addEventListener('submit', saveEdit);
+      $('cancelEdit').addEventListener('click', closeEdit);
+      $('saveFeedbackImage').addEventListener('click', saveFeedbackImage);
+      $('changeStudent').addEventListener('click', () => { $('layout').classList.remove('has-student'); $('studentSearch').focus(); window.scrollTo({top:0, behavior:'smooth'}); });
+      $('lessonDate').max = '';
+      state.today = '';
+      api('/api/module5-feedback/students').then((data) => {
+        state.students = Array.isArray(data.items) ? data.items : [];
+        state.today = data.today || new Date().toISOString().slice(0, 10);
+        $('lessonDate').value = state.today;
+        $('lessonDate').max = state.today;
+        renderStudents();
+        setPageState(state.students.length ? '' : '暂无学生档案');
+      }).catch((error) => setPageState(error.message, 'error'));
+    })();
+  </script>
+</body>
+</html>

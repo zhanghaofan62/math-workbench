@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN" class="diagnosis-document">
+<head>
+<link rel="stylesheet" href="/static/css/local-base.css">
+<script src="/static/js/local-math.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>智能闯关学习模块，学情诊断</title>
+  
+  <link rel="stylesheet" href="/static/css/app.css">
+  
+  <link rel="stylesheet" href="/static/module5/learning_diagnosis/diagnosis.css?v=teacher-analysis-20261122">
+  <script src="/static/lib/katex/katex.min.js"></script>
+  <script src="/static/js/katex-math-guard.js"></script>
+  
+  <script src="/static/lib/dompurify/purify.min.js"></script>
+  <script src="/static/js/question-render.js"></script>
+</head>
+<body class="diagnosis-page min-h-screen p-4">
+  <main class="diagnosis-shell space-y-4">
+    <header class="diagnosis-header">
+      <div><p class="diagnosis-eyebrow">智能闯关学习模块</p><h1>学情诊断</h1><p id="studentHeading">正在读取学生档案…</p></div>
+      <div class="diagnosis-actions">
+        <a id="backToModule5" class="diagnosis-button secondary" href="/game-admin">返回模块五</a>
+        <button id="generateDiagnosis" class="diagnosis-button primary" type="button">生成学情诊断</button>
+        <button id="toggleDiagnosisHistory" class="diagnosis-button secondary" type="button">报告历史</button>
+        <button id="shareDiagnosis" class="diagnosis-button secondary" type="button" style="display:none">复制家长链接</button>
+        <label class="sr-only" for="diagnosisAudience">导出对象</label><select id="diagnosisAudience"><option value="parent">家长版</option><option value="student">学生版</option></select>
+        <button id="exportDiagnosisDocx" class="diagnosis-button secondary" type="button" disabled>导出 Word</button>
+        <button id="exportDiagnosisPdf" class="diagnosis-button secondary" type="button" disabled>导出 PDF</button>
+      </div>
+    </header>
+    <p id="diagnosisStatus" class="diagnosis-status" role="status" aria-live="polite"></p>
+    <section id="diagnosisHistory" class="learning-diagnosis-history hidden" aria-label="学情诊断报告历史"></section>
+    <section id="diagnosisReport" class="learning-diagnosis-report hidden" aria-live="polite"></section>
+  </main>
+  <script src="/static/module5/learning_diagnosis/diagnosis.js?v=teacher-analysis-20261122"></script>
+</body>
+</html>

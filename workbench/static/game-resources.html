@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="zh-CN" class="game-admin-page">
+<head>
+<link rel="stylesheet" href="/static/css/local-base.css">
+<script src="/static/js/local-math.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>游戏资源管理</title>
+  
+  <link rel="stylesheet" href="/static/css/app.css">
+  <style>
+    :root { --game-violet: #8b5cf6; --game-line: #e7e2f6; }
+    html.game-admin-page { height: auto; min-height: 100%; overflow-x: hidden; overflow-y: auto; scroll-behavior: auto; }
+    body.game-admin { height: auto; min-height: 100vh; overflow: visible; background: #f8f6ff; color: #374151; }
+    .resource-shell { max-width: 1280px; margin: 0 auto; }
+    .resource-card { background: rgba(255,255,255,.92); border: 1px solid var(--game-line); border-radius: 20px; box-shadow: 0 12px 34px rgba(75,52,117,.08); }
+    .resource-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .resource-table th, .resource-table td { padding: 9px 8px; border-bottom: 1px solid #f0edfa; text-align: left; vertical-align: middle; }
+    .resource-table th { color: #6b7280; background: #f5f3ff; font-weight: 700; white-space: nowrap; }
+    .resource-table input { width: 100%; min-width: 72px; border: 1px solid #e7e2f6; border-radius: 8px; padding: 7px; background: white; color: #374151; }
+    .resource-table-wrap { overflow-x: auto; }
+    .resource-field { display: grid; gap: 5px; font-size: 11px; color: #6b7280; }
+    .resource-field input { width: 100%; min-width: 90px; border: 1px solid #e7e2f6; border-radius: 9px; padding: 8px; background: white; color: #374151; }
+    .resource-tabs button[aria-selected="true"] { background: #8b5cf6; color: white; }
+    .resource-student-list { max-height: 55vh; overflow-y: auto; }
+    .resource-student-list button[aria-current="true"] { background: #f5f3ff; border-color: #c4b5fd; }
+    .resource-tab-panel[hidden] { display: none; }
+    @media (max-width: 640px) { .resource-card { border-radius: 15px; } .resource-table { min-width: 680px; } }
+  </style>
+</head>
+<body class="game-admin min-h-screen p-3 sm:p-5">
+  <main class="resource-shell space-y-4">
+    <header class="resource-card flex flex-wrap items-center justify-between gap-3 p-4 sm:p-6">
+      <div><p class="text-[10px] font-bold tracking-[.2em] text-violet-700">题库 · 闯关练习</p><h1 class="mt-1 text-2xl font-black text-violet-950">游戏资源管理</h1><p class="mt-1 text-xs text-slate-500">集中维护学生游戏资料、邮件、战斗与资源数值、卡池概率。</p><p class="mt-1 text-[11px] text-violet-700">右侧按钮同步战斗、资源和资产设置；卡池概率与卡池归属保持云端现状。</p></div>
+      <div class="flex flex-wrap items-center justify-end gap-2"><span id="resourceCloudSyncStatus" class="text-xs text-slate-500" role="status" aria-live="polite"></span><button id="syncResourceConfig" type="button" class="glass-btn-primary rounded-xl px-3 py-2 text-xs font-bold" title="同步战斗、资源和资产设置；卡池概率与归属不变">同步到云端</button><a href="/game-admin" class="glass-btn rounded-xl px-3 py-2 text-xs">返回闯关管理</a><a href="/" class="glass-btn rounded-xl px-3 py-2 text-xs">返回题库</a></div>
+    </header>
+
+    <nav class="resource-card resource-tabs flex flex-wrap gap-2 p-3" aria-label="游戏资源管理栏目">
+      <button type="button" class="glass-btn rounded-lg px-3 py-2 text-xs" data-resource-tab="students" aria-selected="true">学生资料</button>
+      <button type="button" class="glass-btn rounded-lg px-3 py-2 text-xs" data-resource-tab="mail" aria-selected="false">邮件管理</button>
+      <button type="button" class="glass-btn rounded-lg px-3 py-2 text-xs" data-resource-tab="catalog" aria-selected="false">资产目录</button>
+      <button type="button" class="glass-btn rounded-lg px-3 py-2 text-xs" data-resource-tab="balance" aria-selected="false">战力与资源数值</button>
+      <button type="button" class="glass-btn rounded-lg px-3 py-2 text-xs" data-resource-tab="gacha" aria-selected="false">卡池概率</button>
+    </nav>
+
+    <section id="resourceTab-students" class="resource-tab-panel resource-card p-4 sm:p-5" aria-labelledby="studentManagementTitle">
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-2"><div><h2 id="studentManagementTitle" class="text-base font-black text-violet-950">学生详细资料</h2><p class="mt-1 text-xs text-slate-500">沿用现有学生档案数据；练习、学情和游戏身份工作流保持原样。</p></div><span id="studentManagementStatus" class="text-xs text-slate-500" role="status"></span></div>
+      <div class="grid gap-4 lg:grid-cols-[minmax(220px,.8fr)_minmax(0,1.5fr)]">
+        <div><label class="resource-field mb-2">搜索学生<input id="resourceStudentSearch" type="search" placeholder="姓名、年级或班级"></label><div id="resourceStudentList" class="resource-student-list space-y-1 rounded-xl border border-violet-100 bg-white/70 p-2" aria-label="学生列表"></div></div>
+        <div class="space-y-4">
+          <form id="resourceStudentForm" class="grid content-start gap-3 sm:grid-cols-2">
+            <p id="resourceStudentEmpty" class="col-span-full rounded-xl border border-dashed border-violet-200 p-8 text-center text-xs text-slate-500">选择一名学生维护详细资料。</p>
+            <label class="resource-field">姓名<input name="name" maxlength="100" required></label>
+            <label class="resource-field">年级<input name="grade" maxlength="50"></label>
+            <label class="resource-field">班级<input name="class_name" maxlength="100"></label>
+            <label class="resource-field sm:col-span-2">联系方式<input name="contact" maxlength="200"></label>
+            <label class="resource-field sm:col-span-2">教师备注<textarea name="notes" maxlength="5000" rows="4" class="rounded-lg border border-violet-100 p-2"></textarea></label>
+            <div class="sm:col-span-2 flex flex-wrap items-center gap-3"><button id="saveResourceStudent" type="submit" class="glass-btn-primary rounded-xl px-4 py-2 text-xs font-bold" disabled>保存学生资料</button><span id="resourceStudentSaveStatus" class="text-xs text-slate-500" role="status"></span></div>
+          </form>
+          <section id="resourceStudentAssetsPanel" class="hidden space-y-4 rounded-2xl border border-amber-200 bg-amber-50/60 p-4" aria-labelledby="resourceStudentAssetsTitle">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div><h3 id="resourceStudentAssetsTitle" class="text-sm font-black text-amber-950">游戏资产总表</h3><p class="mt-1 text-[11px] text-amber-900/70">资源余额来自云端；装备、宠物、其他道具和宝箱显示该学生当前持有情况。</p></div>
+              <span id="resourceStudentAssetRevision" class="text-[10px] text-amber-800/70" role="status"></span>
+            </div>
+            <p id="resourceStudentAssetStatus" class="text-xs text-slate-600" role="status" aria-live="polite">选择学生后读取云端账户。</p>
+            <div id="resourceStudentResourceGrid" class="grid gap-2 sm:grid-cols-2" aria-label="学生游戏资源"></div>
+            <div id="resourceStudentOwnedAssets" class="grid gap-x-6 gap-y-4 border-t border-amber-200/80 pt-3 sm:grid-cols-2"></div>
+            <div class="border-t border-amber-200/80 pt-3">
+              <h4 class="mb-2 text-xs font-bold text-amber-950">调整资源数量</h4>
+              <form id="resourceStudentCorrectionForm" class="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+                <label class="resource-field">资源<select id="resourceStudentCorrectionTarget" class="rounded-lg border border-amber-200 bg-white px-2 py-2 text-xs"><option value="">请选择资源</option></select></label>
+                <label class="resource-field">操作<select id="resourceStudentCorrectionOperation" class="rounded-lg border border-amber-200 bg-white px-2 py-2 text-xs"><option value="delta">增量调整</option><option value="set">直接设为</option></select></label>
+                <label class="resource-field">调整数量<input id="resourceStudentCorrectionValue" type="number" step="1" placeholder="例如 10 或 -10" class="rounded-lg border border-amber-200 bg-white px-2 py-2 text-xs"></label>
+                <label class="resource-field">调整原因<input id="resourceStudentCorrectionReason" maxlength="500" placeholder="填写调整原因" class="rounded-lg border border-amber-200 bg-white px-2 py-2 text-xs"></label>
+                <div class="flex flex-wrap items-center gap-3 sm:col-span-2 xl:col-span-4"><button id="resourceStudentCorrectionSubmit" type="submit" class="rounded-lg bg-violet-700 px-4 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-50" disabled>确认调整</button><span id="resourceStudentCorrectionStatus" class="text-xs text-slate-600" role="status" aria-live="polite"></span></div>
+              </form>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <section id="resourceTab-mail" class="resource-tab-panel resource-card hidden space-y-4 p-4 sm:p-5" hidden>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-black text-violet-950">学生邮件</h2>
+        </div>
+        <div class="flex flex-wrap items-center justify-end gap-2">
+          <span id="gameMailRecipientCount" class="text-xs text-slate-500" role="status">正在读取学生…</span>
+          <button id="gameMailRetryLoad" type="button" class="hidden glass-btn rounded-lg px-2.5 py-1 text-[11px] font-bold">重新读取</button>
+        </div>
+      </div>
+      <div class="grid gap-3 md:grid-cols-2">
+        <label class="space-y-1 text-xs font-bold text-slate-600" for="gameMailCategory">邮件类型
+          <select id="gameMailCategory" class="glass-input block w-full rounded-xl px-3 py-2 text-xs font-normal">
+            <option value="announcement">公告</option>
+            <option value="reward">资源奖励</option>
+          </select>
+        </label>
+        <label class="flex items-center gap-2 self-end rounded-xl border border-violet-100 bg-white/70 px-3 py-2 text-xs text-slate-700">
+          <input id="gameMailAllStudents" type="checkbox" class="h-4 w-4 accent-violet-700">
+          发给全部已绑定云端的学生
+        </label>
+      </div>
+      <div id="gameMailRecipientPicker" class="space-y-2 rounded-xl border border-violet-100 bg-white/70 p-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <label class="text-xs font-bold text-slate-600" for="gameMailStudentSearch">指定收件学生</label>
+          <span id="gameMailSelectedCount" class="text-[11px] text-slate-500">已选 0 人</span>
+        </div>
+        <input id="gameMailStudentSearch" type="search" class="glass-input w-full rounded-xl px-3 py-2 text-xs" placeholder="搜索姓名、年级或班级">
+        <div id="gameMailStudents" class="max-h-56 space-y-1 overflow-y-auto" aria-label="收件学生列表"></div>
+      </div>
+      <label class="block space-y-1 text-xs font-bold text-slate-600" for="gameMailTitle">标题
+        <input id="gameMailTitle" type="text" maxlength="160" class="glass-input block w-full rounded-xl px-3 py-2 text-xs font-normal" placeholder="邮件标题">
+      </label>
+      <label class="block space-y-1 text-xs font-bold text-slate-600" for="gameMailContent">正文
+        <textarea id="gameMailContent" maxlength="5000" rows="5" class="glass-input block w-full resize-y rounded-xl px-3 py-2 text-xs font-normal" placeholder="输入要通知学生的内容"></textarea>
+      </label>
+      <div id="gameMailRewardFields" class="hidden space-y-3 rounded-xl border border-violet-100 bg-white/70 p-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p class="text-xs font-bold text-slate-600">奖励资源</p>
+            <p class="mt-0.5 text-[11px] text-slate-400">可同时添加多种奖励，学生领取时一次全部到账。</p>
+          </div>
+          <button id="addGameMailReward" type="button" class="glass-btn rounded-lg px-3 py-1.5 text-xs font-bold"><i class="fa-solid fa-plus mr-1" aria-hidden="true"></i>添加奖励</button>
+        </div>
+        <div id="gameMailRewardRows" class="space-y-2"></div>
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <button id="sendGameMail" type="button" class="glass-btn-primary rounded-xl px-4 py-2 text-xs font-bold"><i class="fa-solid fa-paper-plane mr-1" aria-hidden="true"></i>发送邮件</button>
+        <p id="gameMailStatus" class="min-w-0 flex-1 text-xs text-slate-500" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <section id="resourceTab-catalog" class="resource-tab-panel resource-card space-y-4 p-4 sm:p-5" hidden>
+      <div class="flex flex-wrap items-center justify-between gap-2"><div><h2 class="text-base font-black text-violet-950">游戏资产目录</h2><p class="mt-1 text-xs text-slate-500">这里按服务端已实现的武器、防具和宠物定义列出完整资产，包含尚未抽到或持有的成品与蓝图；目录不根据玩家背包或抽卡记录生成。先填写资产资料，再分别选择是否上架商店或卡池。两个渠道互不联动；薛定谔保持商店商品，不会自动进入卡池。</p></div><span id="catalogStatus" class="text-xs text-slate-500" role="status"></span></div>
+      <form id="catalogItemForm" class="grid gap-3 rounded-xl border border-violet-100 bg-white/70 p-3 sm:grid-cols-2 xl:grid-cols-4">
+        <label class="resource-field">资产编号<input name="itemId" maxlength="100" required placeholder="请输入唯一编号"></label>
+        <label class="resource-field">名称<input name="name" maxlength="160" required></label>
+        <label class="resource-field">分类<select name="category" class="rounded-lg border border-violet-100 p-2"><option value="weapon">武器</option><option value="armor">防具</option><option value="pet">宠物</option><option value="tarot">塔罗牌</option></select></label>
+        <label class="resource-field">品质<select name="rarity" class="rounded-lg border border-violet-100 p-2"><option value="ordinary">普通</option><option value="advanced">高级</option><option value="rare">稀有</option><option value="legendary">传说</option></select></label>
+        <label class="resource-field">装备位置<select name="slot" class="rounded-lg border border-violet-100 p-2"><option value="weapon">武器</option><option value="head">头部</option><option value="chest">胸部</option><option value="leftHand">左手</option><option value="rightHand">右手</option><option value="leftLeg">左腿</option><option value="rightLeg">右腿</option><option value="pet">宠物</option><option value="card">卡牌</option></select></label>
+        <label class="resource-field">战力<input name="powerBonus" type="number" min="0" max="10000" step="0.01" value="0"></label>
+        <label class="resource-field">防具 HP 加成（防具必填）<input name="armorHpBonus" type="number" min="0" max="100000" step="1" placeholder="非防具留空"></label>
+        <label class="resource-field">宠物兑换碎片数（默认 3，留空关闭兑换）<input name="petFragmentExchangeCost" type="number" min="1" max="1000000" step="1" value="3" placeholder="留空则关闭兑换"></label>
+        <label class="resource-field">商店价格（金​​币）<input name="shopPrice" type="number" min="0" max="100000000" step="1" value="0"></label>
+        <label class="resource-field">限购数量（0 为不限）<input name="purchaseLimit" type="number" min="0" max="1000000" step="1" value="1"></label>
+        <label class="resource-field sm:col-span-2 xl:col-span-4">效果说明<input name="effect" maxlength="1000" placeholder="展示用效果说明"></label>
+        <label class="flex items-center gap-2 text-xs"><input name="listedInShop" type="checkbox">上架商店</label>
+        <label class="flex items-center gap-2 text-xs"><input name="listedInGacha" type="checkbox">加入抽卡池</label>
+        <label class="flex items-center gap-2 text-xs"><input name="unique" type="checkbox">每名学生限有一件</label>
+        <div class="flex flex-wrap items-center gap-2 sm:col-span-2 xl:col-span-4"><button type="submit" class="glass-btn rounded-xl px-4 py-2 text-xs font-bold">加入资产目录</button><button id="saveCatalog" type="button" class="glass-btn-primary rounded-xl px-4 py-2 text-xs font-bold">保存资产目录</button><span id="catalogSaveStatus" class="text-xs text-slate-500" role="status" aria-live="polite"></span></div>
+      </form>
+      <div id="catalogItemGroups" class="space-y-4"></div>
+    </section>
+
+    <section id="resourceTab-balance" class="resource-tab-panel resource-card space-y-4 p-4 sm:p-5" hidden>
+      <div class="flex flex-wrap items-center justify-between gap-2"><div><h2 class="text-base font-black text-violet-950">战力与资源数值</h2><p class="mt-1 text-xs text-slate-500">保存后用于新建轮次、商店购买、装备制作和后续抽卡；已开始的轮次按冻结快照继续。</p></div><span id="resourceConfigRevision" class="text-xs text-slate-500"></span></div>
+      <div id="resourceBalanceEditor" class="space-y-4"><p class="text-xs text-slate-500">正在读取配置…</p></div>
+      <div class="flex flex-wrap items-center gap-3"><button id="saveResourceConfig" type="button" class="glass-btn-primary rounded-xl px-4 py-2 text-xs font-bold">保存数值和卡池草稿</button><button id="publishGacha" type="button" class="glass-btn rounded-xl px-4 py-2 text-xs font-bold">发布卡池版本</button><span id="resourceConfigStatus" class="text-xs text-slate-500" role="status" aria-live="polite"></span></div>
+    </section>
+
+    <section id="resourceTab-gacha" class="resource-tab-panel resource-card space-y-4 p-4 sm:p-5" hidden>
+        <div class="flex flex-wrap items-center justify-between gap-2"><div><h2 class="text-base font-black text-violet-950">卡池逐物品概率</h2><p class="mt-1 text-xs text-slate-500">武器蓝图、防具成品和上架宠物共享卡池。普通 60%、高级 28%、稀有 10%、传说 2%；同品质按上架数量均分。</p></div><div class="flex items-center gap-3"><button id="balanceGachaProbabilities" type="button" class="glass-btn rounded-lg px-3 py-2 text-xs">按品质均分</button><span id="gachaProbabilityTotal" class="text-xs font-bold text-violet-700"></span></div></div>
+      <div class="resource-table-wrap rounded-xl border border-violet-100"><table class="resource-table"><thead><tr><th>物品</th><th>类型</th><th>稀有度</th><th>概率（%）</th></tr></thead><tbody id="gachaProbabilityRows"></tbody></table></div>
+    </section>
+  </main>
+  <script src="/static/js/game-mail-admin.js?v=20261024-1"></script>
+  <script src="/static/js/game-resource-admin.js?v=20261024-1"></script>
+  <script>
+    // Inline watchdog: it is part of the no-store HTML, so it also protects
+    // tabs that still have an older cached external script while the first
+    // student request is hanging. It never hides a successful result.
+    (function () {
+      window.setTimeout(function () {
+        var count = document.getElementById('gameMailRecipientCount');
+        var retry = document.getElementById('gameMailRetryLoad');
+        if (!count || !retry) return;
+        if (String(count.textContent || '').indexOf('正在读取') === -1) return;
+        count.textContent = '学生列表读取超时';
+        retry.classList.remove('hidden');
+        retry.onclick = function () { window.location.reload(); };
+      }, 20000);
+    })();
+  </script>
+</body>
+</html>

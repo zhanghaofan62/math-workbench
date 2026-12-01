@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<link rel="stylesheet" href="/static/css/local-base.css">
+<script src="/static/js/local-math.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>K12 知识树 · 上海教材目录</title>
+    <link rel="stylesheet" href="/static/css/knowledge-tree.css?v=1">
+</head>
+<body class="kt-body">
+    <header class="kt-header">
+        <div class="kt-header-main">
+            <a class="kt-back" href="/" title="返回题库工作台">← 题库</a>
+            <div class="kt-title">
+                <h1>K12 知识树</h1>
+                <p>北大 K12 图谱 · 上海新教材目录映射 · 前置关系</p>
+            </div>
+        </div>
+        <div class="kt-stats" id="kt-stats"></div>
+        <div class="kt-header-actions">
+            <a class="kt-back" href="/knowledge-map" title="打开 360° 知识星图">星图 →</a>
+            <label class="kt-switch" title="在章内视图中绘制前置连线">
+                <input type="checkbox" id="kt-prereq-toggle" checked>
+                <span>前置连线</span>
+            </label>
+        </div>
+    </header>
+
+    <main class="kt-main">
+        <aside class="kt-sidebar" id="kt-sidebar">
+            <div class="kt-search-wrap">
+                <input type="search" id="kt-search" class="kt-search" placeholder="搜索知识点 / 章节…" autocomplete="off">
+                <div class="kt-search-results" id="kt-search-results" hidden></div>
+            </div>
+            <nav class="kt-tree" id="kt-tree" aria-label="教材目录"></nav>
+            <div class="kt-sidebar-foot" id="kt-sidebar-foot"></div>
+        </aside>
+
+        <section class="kt-stage" id="kt-stage">
+            <div class="kt-crumbs" id="kt-crumbs"></div>
+            <svg id="kt-svg" class="kt-svg" role="img" aria-label="K12 知识树图"></svg>
+            <div class="kt-card kt-info" id="kt-info" hidden></div>
+            <div class="kt-card kt-deps" id="kt-deps" hidden></div>
+            <div class="kt-legend" id="kt-legend"></div>
+            <div class="kt-tooltip" id="kt-tooltip" hidden></div>
+            <div class="kt-loading" id="kt-loading">正在读取知识点…</div>
+        </section>
+    </main>
+
+    <script src="/static/js/knowledge-tree.js?v=1"></script>
+</body>
+</html>

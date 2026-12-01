@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<link rel="stylesheet" href="/static/css/local-base.css">
+<script src="/static/js/local-math.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>教师工作台 · 数学题库测试版</title>
+<link rel="icon" href="/static/workbench-symbol.svg">
+
+
+<style>
+  body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+  .card{transition:transform .15s ease,box-shadow .15s ease}
+  .card:hover{transform:translateY(-2px);box-shadow:0 12px 32px rgba(15,23,42,.12)}
+</style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-slate-100 via-violet-50 to-slate-100 text-slate-800">
+<div class="max-w-3xl mx-auto px-4 py-8">
+
+  <header class="mb-6">
+    <div class="flex items-center gap-3">
+      <div class="h-12 w-12 rounded-2xl bg-violet-600 text-white flex items-center justify-center text-2xl font-bold shadow">∑</div>
+      <div>
+        <h1 class="text-xl font-bold">数学题库 · 教师工作台</h1>
+        <p class="text-sm text-slate-500" id="whoLine">教师测试版</p>
+      </div>
+    </div>
+  </header>
+
+  <div id="aiBanner" class="hidden mb-5 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+    <i class="fa-solid fa-triangle-exclamation mr-1"></i>
+    还没填写你的 DeepSeek API Key，AI 功能（智能抽取、讲义口述解析）暂不可用。
+    <button onclick="openTeacherAiSettings()" class="ml-2 underline font-semibold">现在填写</button>
+  </div>
+
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+    <a href="/" class="card block rounded-2xl bg-white p-5 shadow-sm border border-slate-200">
+      <div class="text-2xl mb-2">🔍</div>
+      <h2 class="font-bold mb-1">找题 · 组卷</h2>
+      <p class="text-xs text-slate-500 leading-relaxed">按知识点 / 难度 / 关键词搜索 1.6 万道题库，挑题组卷，导出 PDF 或 Word（学生版 + 教师版）。题库只读，放心浏览。</p>
+    </a>
+    <a href="/handout-intake" class="card block rounded-2xl bg-white p-5 shadow-sm border border-slate-200">
+      <div class="text-2xl mb-2">✍️</div>
+      <h2 class="font-bold mb-1">新建讲义</h2>
+      <p class="text-xs text-slate-500 leading-relaxed">用一句话或五个空描述这节课：年级、知识点、难度、时长，自动生成排版好的讲义（可打印 Word / PDF）。</p>
+    </a>
+    <a href="/handout-lessons" class="card block rounded-2xl bg-white p-5 shadow-sm border border-slate-200">
+      <div class="text-2xl mb-2">📚</div>
+      <h2 class="font-bold mb-1">我的讲义</h2>
+      <p class="text-xs text-slate-500 leading-relaxed">你生成过的讲义都在这里：下载、删题换题后重排、删除。只有你自己能看到。</p>
+    </a>
+    <a href="/handout-library" class="card block rounded-2xl bg-white p-5 shadow-sm border border-slate-200">
+      <div class="text-2xl mb-2">🗂️</div>
+      <h2 class="font-bold mb-1">讲义素材库</h2>
+      <p class="text-xs text-slate-500 leading-relaxed">按知识点整理好的单元与题组，可以直接选用，也可以作为新建讲义的参考。</p>
+    </a>
+    <a href="/knowledge-map" class="card block rounded-2xl bg-white p-5 shadow-sm border border-slate-200">
+      <div class="text-2xl mb-2">🌌</div>
+      <h2 class="font-bold mb-1">知识星图</h2>
+      <p class="text-xs text-slate-500 leading-relaxed">可视化浏览整个初中数学知识体系，星星越亮题越多，点进去看每个知识点的题量。</p>
+    </a>
+    <a href="/?ws=students" onclick="return gotoWorkspace('students', event)" class="card block rounded-2xl bg-white p-5 shadow-sm border border-slate-200">
+      <div class="text-2xl mb-2">👩‍🎓</div>
+      <h2 class="font-bold mb-1">我的学生</h2>
+      <p class="text-xs text-slate-500 leading-relaxed">建学生档案、标薄弱知识点。你自己的学生只有你能看到。</p>
+    </a>
+    <a href="/?ws=game" onclick="return gotoWorkspace('game', event)" class="card block rounded-2xl bg-white p-5 shadow-sm border border-slate-200">
+      <div class="text-2xl mb-2">🎮</div>
+      <h2 class="font-bold mb-1">闯关管理</h2>
+      <p class="text-xs text-slate-500 leading-relaxed">系统每天深夜按你的专属时隙自动出题；这里看完成情况、成绩和错题，也可以手动改题包。</p>
+    </a>
+    <a href="/module5-feedback" class="card block rounded-2xl bg-white p-5 shadow-sm border border-slate-200">
+      <div class="text-2xl mb-2">💬</div>
+      <h2 class="font-bold mb-1">课后反馈</h2>
+      <p class="text-xs text-slate-500 leading-relaxed">按学生和上课日期记录课堂情况，AI 整理成家长版反馈，可保存成图片发给家长。</p>
+    </a>
+    <a href="/manual" class="card block rounded-2xl bg-white p-5 shadow-sm border border-violet-200">
+      <div class="text-2xl mb-2">📘</div>
+      <h2 class="font-bold mb-1">详细使用手册</h2>
+      <p class="text-xs text-slate-500 leading-relaxed">出题、讲义、错题进讲义、选知识点、换题——每一步都带截图，照着做就行。</p>
+    </a>
+    <a href="/guide" class="card block rounded-2xl bg-white p-5 shadow-sm border border-slate-200">
+      <div class="text-2xl mb-2">📖</div>
+      <h2 class="font-bold mb-1">使用指南</h2>
+      <p class="text-xs text-slate-500 leading-relaxed">每个功能怎么用、三步流程、常见问题。第一次用建议先花 3 分钟看一遍。</p>
+    </a>
+  </div>
+
+  <div class="mt-6 rounded-2xl bg-white p-5 shadow-sm border border-slate-200">
+    <div class="flex items-center justify-between flex-wrap gap-2">
+      <div>
+        <h3 class="font-bold text-sm"><i class="fa-solid fa-key mr-1 text-violet-600"></i>我的 AI 设置</h3>
+        <p class="text-xs text-slate-500 mt-1" id="aiStateLine">AI 功能使用你自己的 API Key，费用走你自己的账户。</p>
+      </div>
+      <button onclick="openTeacherAiSettings()" class="rounded-xl bg-violet-600 text-white text-sm font-semibold px-4 py-2 hover:bg-violet-700">打开设置</button>
+    </div>
+  </div>
+
+  <footer class="mt-8 text-center text-xs text-slate-400 leading-relaxed">
+    测试版 · 题库与素材由管理员维护，你的试卷与讲义只有你自己可见。<br>
+    遇到问题直接在微信群里反馈即可。
+  </footer>
+</div>
+
+<script>
+// 教师首页卡片 → 首页对应工作台（学生/闯关不走独立页面）
+function gotoWorkspace(name, ev) {
+  if (ev) { ev.preventDefault(); }
+  var stamp = 'ts=' + Date.now();
+  window.location.href = '/?ws=' + encodeURIComponent(name) + '&' + stamp;
+  return false;
+}
+fetch('/api/teacher/me', {credentials:'same-origin'})
+  .then(function(r){return r.json();})
+  .then(function(d){
+    if (d.role === 'teacher') {
+      document.getElementById('whoLine').textContent = d.name + ' 老师，欢迎回来';
+      if (!d.deepseek_ready) {
+        document.getElementById('aiBanner').classList.remove('hidden');
+        document.getElementById('aiStateLine').textContent = 'DeepSeek Key 未填写：AI 功能暂不可用。';
+      } else {
+        document.getElementById('aiStateLine').textContent = 'DeepSeek Key 已就绪' + (d.siliconflow_ready ? '，语音输入可用。' : '（语音输入需另填 SiliconFlow Key）。');
+      }
+    } else {
+      document.getElementById('whoLine').textContent = '管理员预览：教师登录后这里显示其姓名与 AI 状态。';
+    }
+  })
+  .catch(function(){});
+</script>
+</body>
+</html>

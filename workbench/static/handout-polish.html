@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<link rel="stylesheet" href="/static/css/local-base.css">
+<script src="/static/js/local-math.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>知识点打磨 · 讲义与备课</title>
+<link rel="icon" type="image/svg+xml" href="/static/workbench-symbol.svg">
+
+<script src="/static/lib/katex/katex.min.js"></script>
+<script src="/static/js/katex-math-guard.js"></script>
+
+
+<link rel="stylesheet" href="/static/css/handout-mobile.css">
+<script src="/static/js/custom-outline.js?v=20261106s"></script>
+<script src="/static/js/handout-date-filter.js?v=20261105"></script>
+<style>
+  :root { --brand: #8B5CF6; --brand-deep: #6D28D9; --brand-light: #EDE9FE; }
+  body { background: #F8F6FF; font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+  .brand-bg { background: var(--brand); }
+  .card { background: #fff; border-radius: .75rem; box-shadow: 0 1px 3px rgba(15,23,42,.06); }
+  .field { background: #fff; border: 1px solid #E2E8F0; border-radius: .5rem; padding: .55rem .7rem; width: 100%; font-size: .9rem; }
+  .field:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px rgba(139,92,246,.12); }
+  .concept-list { border: 1px solid #E2E8F0; border-radius: .5rem; padding: .4rem; max-height: 64vh; overflow-y: auto; }
+  .concept-row { display: flex; align-items: flex-start; gap: .4rem; padding: .18rem .25rem; font-size: .8rem; color: #334155; border-radius: .35rem; cursor: pointer; }
+  .concept-row:hover { background: #F5F3FF; }
+  .concept-row.checked { background: #EDE9FE; color: #5B21B6; font-weight: 600; }
+  .concept-row input { margin-top: .15rem; accent-color: #7C3AED; }
+  .concept-row .count { margin-left: auto; color: #94A3B8; font-size: .7rem; font-weight: 400; white-space: nowrap; }
+  details > summary { cursor: pointer; padding: .3rem .35rem; border-radius: .375rem; font-size: .82rem; color: #475569; }
+  details > summary:hover { background: #F5F3FF; }
+  details.book > summary { font-weight: 600; color: #334155; }
+  .chapter { margin-left: .55rem; border-left: 1px solid #F1F5F9; padding-left: .35rem; }
+  .chapter > summary { color: #475569; font-size: .78rem; }
+  .chapter .concept-list { border: 0; padding: .1rem 0 .1rem .25rem; max-height: none; overflow: visible; }
+  .legend { font-size: .72rem; color: #94A3B8; }
+  .tier-btn { border: 1px solid #E2E8F0; border-radius: .55rem; padding: .45rem .5rem; font-size: .8rem; text-align: center; color: #475569; cursor: pointer; }
+  .tier-btn input { display: none; }
+  .tier-btn:has(input:checked), .tier-btn.checked { border-color: var(--brand); background: #F5F3FF; color: #5B21B6; font-weight: 600; box-shadow: 0 0 0 2px rgba(139,92,246,.12); }
+  .hidden { display: none !important; }
+  .custom-leaf-row { display: flex; align-items: center; gap: .25rem; border-radius: .35rem; padding-right: .1rem; }
+  .custom-leaf-row .concept-row { flex: 1; min-width: 0; }
+  .custom-summary { position: relative; padding-right: 6.4rem !important; }
+  .custom-summary .custom-summary-label { min-width: 0; }
+  .custom-node-actions { display: inline-flex; align-items: center; gap: 1px; opacity: .4; }
+  .custom-summary .custom-node-actions { position: absolute; right: .2rem; top: 50%; transform: translateY(-50%); opacity: .55; }
+  .custom-node-actions button { font-size: 10px; line-height: 1; padding: 2px 4px; border-radius: 4px; color: #7C3AED; white-space: nowrap; }
+  .custom-node-actions button:hover { background: #EDE9FE; }
+  .custom-leaf-row:hover .custom-node-actions, .custom-summary:hover .custom-node-actions { opacity: 1; }
+  .tree-empty { padding: .9rem .75rem; text-align: center; font-size: .75rem; color: #94A3B8; }
+  .tree-empty button { margin-top: .45rem; border: 1px solid #DDD6FE; background: #fff; color: #6D28D9; border-radius: .5rem; padding: .3rem .6rem; font-size: .72rem; font-weight: 600; }
+  .tree-empty button:hover { background: #F5F3FF; }
+  .overlay-tag { display: inline-block; margin-right: 3px; padding: 0 3px; border-radius: 3px; background: #EDE9FE; color: #6D28D9; font-size: 9px; font-weight: 600; vertical-align: 1px; }
+  .overlay-row { background: #FAF8FF; }
+  .overlay-row:hover { background: #F5F3FF; }
+</style>
+</head>
+<body class="min-h-screen">
+<header class="brand-bg text-white">
+  <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <i class="fas fa-gem text-xl"></i>
+      <div>
+        <h1 class="text-lg font-semibold">知识点打磨</h1>
+        <p class="text-xs text-violet-100">选知识点 × 五档程度 → 生成概念讲解 / 辨析 / 例题 / 变式 → 改到满意 → 发布权威版本</p>
+      </div>
+    </div>
+    <nav class="flex items-center gap-2 text-sm">
+      <a href="/handout-home" class="px-3 py-1.5 rounded-md bg-white/10 hover:bg-white/20">← 模块六</a>
+      <a href="/handout-intake" class="px-3 py-1.5 rounded-md bg-white/15 hover:bg-white/25">新建讲义</a>
+      <a href="/handout-library" class="px-3 py-1.5 rounded-md bg-white/15 hover:bg-white/25">讲义库</a>
+    </nav>
+  </div>
+</header>
+
+<main class="max-w-7xl mx-auto px-6 py-6 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_380px] gap-5">
+  <section class="card p-4">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+      <div>
+        <h2 class="font-semibold text-slate-800 text-sm">选知识点</h2>
+        <p class="text-[11px] text-slate-400 mt-0.5">先选用哪套大纲，再点一个知识点（自定义大纲可选任意层级）；知识点打磨一次只打磨一个。</p>
+      </div>
+      <div class="inline-flex items-center gap-1 rounded-lg bg-slate-100 p-1" role="tablist" aria-label="选择大纲">
+        <button type="button" role="tab" data-scope="k12" aria-selected="true" class="scope-btn rounded-md px-2.5 py-1.5 text-xs font-semibold bg-white text-violet-700 shadow-sm">K12 结构</button>
+        <button type="button" role="tab" data-scope="outline" aria-selected="false" class="scope-btn rounded-md px-2.5 py-1.5 text-xs text-slate-500">学科网旧大纲</button>
+        <button type="button" role="tab" data-scope="custom" aria-selected="false" class="scope-btn rounded-md px-2.5 py-1.5 text-xs text-slate-500">自定义大纲</button>
+      </div>
+    </div>
+    <div id="outlineHintRow" class="mb-2 hidden items-center justify-between gap-2 rounded-lg border border-violet-100 bg-violet-50/60 px-3 py-2">
+      <span class="text-[11px] text-violet-700">旧大纲任意节点右侧点「＋子级 / ＋同级」，就能把自己的节点插到这一节下面；生成时自动继承这一节的题。</span>
+      <button type="button" id="addUnderOutlineNode" class="shrink-0 rounded-md border border-violet-200 bg-white px-2 py-1 text-[10px] font-semibold text-violet-700 hover:bg-violet-50">＋ 加到选中节点</button>
+    </div>
+    <div id="customManageRow" class="mb-2 hidden items-center justify-between gap-2 rounded-lg border border-violet-100 bg-violet-50/60 px-3 py-2">
+      <span class="text-[11px] text-violet-700">旧大纲每个节点右侧的「＋子级」可以直接加你的节点（会继承这一节的题）；自定义大纲里的节点也能单独搭层级。</span>
+      <span class="flex shrink-0 items-center gap-1">
+        <button type="button" id="createCustomNode" class="rounded-md border border-violet-200 bg-white px-2 py-1 text-[10px] font-semibold text-violet-700 hover:bg-violet-50">＋ 新建节点</button>
+        <button type="button" id="manageCustomOutline" class="rounded-md border border-violet-200 bg-white px-2 py-1 text-[10px] font-semibold text-violet-700 hover:bg-violet-50">管理自定义大纲</button>
+      </span>
+    </div>
+    <input id="conceptSearch" class="field mb-2" placeholder="搜知识点，如 二次函数 / 相似 / 角平分线">
+    <div id="tree" class="concept-list">
+      <p class="text-xs text-slate-400 p-3">正在读取大纲…</p>
+    </div>
+  </section>
+
+  <aside class="space-y-4">
+    <section class="card p-5">
+      <h2 class="font-semibold text-slate-800 text-sm mb-3">打磨设置</h2>
+      <div class="rounded-lg border border-violet-100 bg-violet-50/60 px-3 py-2 mb-4">
+        <div class="text-[11px] text-violet-500">已选知识点</div>
+        <div id="selectedName" class="text-sm font-semibold text-violet-800 mt-0.5">还没选</div>
+        <div id="selectedMeta" class="text-[11px] text-violet-500 mt-0.5"></div>
+        <div id="publishedInfo" class="text-[11px] text-amber-700 mt-1"></div>
+      </div>
+
+      <div class="text-xs font-medium text-slate-600 mb-1.5">学生程度（五档）</div>
+      <div id="tierBox" class="grid grid-cols-5 gap-1.5 mb-4"></div>
+
+      <label class="block mb-4">
+        <span class="text-xs font-medium text-slate-600">年级上限</span>
+        <select id="gradeLimit" class="field mt-1" aria-label="年级上限">
+          <option value="">不限年级（可能出到全年级）</option>
+          <option value="六年级">六年级</option>
+          <option value="七年级">七年级</option>
+          <option value="八年级">八年级</option>
+          <option value="九年级">九年级</option>
+        </select>
+        <span id="gradeHint" class="block mt-1 text-[11px] text-amber-600">还没选年级：会按全年级出题，可能包含更高年级的题目。</span>
+      </label>
+
+      <label class="block mb-4">
+        <span class="text-xs font-medium text-slate-600">变式数量</span>
+        <select id="variantCount" class="field mt-1">
+          <option value="0">0 道（只有概念辨析 + 例题）</option>
+          <option value="1">1 道</option>
+          <option value="2">2 道</option>
+          <option value="3">3 道</option>
+          <option value="4" selected>4 道（推荐）</option>
+          <option value="5">5 道</option>
+          <option value="6">6 道</option>
+          <option value="7">7 道</option>
+          <option value="8">8 道</option>
+          <option value="9">9 道</option>
+          <option value="10">10 道</option>
+        </select>
+      </label>
+      <div id="polishDateFilterHost" class="mb-4"></div>
+      <p class="text-[11px] text-slate-400 mb-4">每份打磨固定含：概念讲解 + 概念辨析 1 道 + 例题 1 道 + 你选的变式数量。</p>
+
+      <button id="btnGenerate" type="button" disabled
+        class="w-full px-4 py-2.5 rounded-lg text-white brand-bg disabled:bg-slate-300 disabled:cursor-not-allowed text-sm">
+        <i class="fas fa-wand-magic-sparkles mr-1"></i>生成打磨版本
+      </button>
+      <p id="status" class="text-xs text-slate-500 mt-3 min-h-[18px]"></p>
+
+      <div class="mt-3 pt-3 border-t border-slate-100">
+        <p class="text-[11px] text-slate-400 mb-2">题库里这个知识点的题不够？去学科网按知识点搜一批、导出 Word，从这里直接补进题库并发布成权威版本——不用再走录题工作台。</p>
+        <button id="btnIngest" type="button" disabled
+          class="w-full px-4 py-2 rounded-lg border border-violet-200 text-violet-700 text-sm disabled:text-slate-400 disabled:border-slate-200 disabled:cursor-not-allowed">
+          <i class="fas fa-file-import mr-1"></i>上传 Word 补题并发布
+        </button>
+      </div>
+    </section>
+
+    <section id="resultCard" class="card p-5 hidden">
+      <h2 id="resultTitle" class="font-semibold text-slate-800 text-sm mb-2">生成完成</h2>
+      <div id="resultBody" class="text-xs text-slate-600 space-y-2"></div>
+    </section>
+  </aside>
+</main>
+
+<div id="ingestModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 p-4 overflow-y-auto">
+  <div class="max-w-3xl mx-auto bg-white rounded-xl shadow-xl">
+    <div class="flex items-center justify-between px-4 py-3 border-b border-slate-100">
+      <div>
+        <h3 class="text-sm font-semibold text-slate-800">上传 Word 补题并发布</h3>
+        <p id="ingestTarget" class="text-[11px] text-slate-400 mt-0.5"></p>
+      </div>
+      <button id="ingestClose" type="button" class="text-slate-400 hover:text-slate-600"><i class="fas fa-xmark"></i></button>
+    </div>
+    <div class="p-4 space-y-3">
+      <div id="ingestDrop" class="border-2 border-dashed border-violet-200 rounded-lg bg-violet-50/40 p-5 text-center cursor-pointer">
+        <input id="ingestFile" type="file" accept=".docx" class="hidden">
+        <i class="fas fa-cloud-upload-alt text-2xl text-violet-400"></i>
+        <p class="mt-1 text-xs text-slate-600">点这里选学科网导出的 .docx，或把它拖进来</p>
+        <p class="mt-0.5 text-[11px] text-slate-400">库里已有的同题会自动复用，不会重复录一遍</p>
+      </div>
+      <p id="ingestStatus" class="text-xs text-slate-500 min-h-[18px]"></p>
+      <div id="ingestList" class="space-y-2 max-h-[46vh] overflow-y-auto"></div>
+      <div class="flex flex-wrap items-center gap-2 pt-1">
+        <label class="text-[11px] text-slate-500">来源
+          <input id="ingestSource" class="field mt-1 !py-1" value="学科网" style="width:12rem">
+        </label>
+        <label class="text-[11px] text-slate-500">难度默认
+          <select id="ingestDifficulty" class="field mt-1 !py-1" style="width:8rem">
+            <option value="">按原文</option>
+            <option value="level_1">容易</option>
+            <option value="level_2">较易</option>
+            <option value="level_3">中等</option>
+            <option value="level_4">较难</option>
+            <option value="level_5">难</option>
+          </select>
+        </label>
+        <button id="ingestConfirm" type="button" disabled
+          class="ml-auto px-4 py-2 rounded-lg text-white brand-bg disabled:bg-slate-300 text-sm">
+          <i class="fas fa-check mr-1"></i>入库并发布为权威版本
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const TIERS = ['很差', '基础', '中等', '中等偏上', '拔高'];
+const TIER_BANDS = { '很差': 'level_1', '基础': 'level_2', '中等': 'level_3', '中等偏上': 'level_4', '拔高': 'level_5' };
+const TIER_TARGETS = { '很差': 'level_1', '基础': 'level_2', '中等': 'level_2', '中等偏上': 'level_3', '拔高': 'level_3' };
+const LEVEL_NAMES = { level_1: '容易', level_2: '较易', level_3: '中等', level_4: '较难', level_5: '难' };
+const STORE_KEY = 'handout_polish_draft';
+let SCOPE = (function () {
+  const saved = localStorage.getItem('handout_polish_scope');
+  return saved === 'outline' || saved === 'custom' ? saved : 'k12';
+})();
+let ASSETS = null;
+let OVERLAYS = {};
+let SELECTED = null;
+let SUPPLY = null;
+let BUSY = false;
+let SEARCH = '';
+
+function esc(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+async function postJSON(url, body, options) {
+  const isForm = Boolean(options && options.form);
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: isForm
+      ? { 'X-Local-Token': window.__localToken || '' }
+      : { 'Content-Type': 'application/json', 'X-Local-Token': window.__localToken || '' },
+    body: isForm ? body : JSON.stringify(body),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.detail || ('请求失败 ' + response.status));
+  return data;
+}
+
+// 五档难度中文名（补题预览用）
+var LEVEL_LABELS = { level_1: '容易', level_2: '较易', level_3: '中等', level_4: '较难', level_5: '难' };
+
+// 题干里的 $…$ 用 KaTeX 渲染（补题预览用；没有 KaTeX 时保留原文）
+function renderMath(host) {
+  if (!host || !window.renderWorkbenchMath) return;
+  try {
+    renderWorkbenchMath(host, {
+      delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+      throwOnError: false,
+    });
+  } catch (error) { /* 渲染失败不影响校对 */ }
+}
+
+function draft() {
+  try { return JSON.parse(localStorage.getItem(STORE_KEY) || '{}') || {}; }
+  catch (error) { return {}; }
+}
+
+function saveDraft() {
+  localStorage.setItem(STORE_KEY, JSON.stringify({
+    scope: SCOPE,
+    tier: currentTier(),
+    grade: currentGrade(),
+    variants: document.getElementById('variantCount').value,
+    concept_id: SELECTED ? SELECTED.id : '',
+    concept_name: SELECTED ? SELECTED.name : '',
+  }));
+}
+
+function currentTier() {
+  const checked = document.querySelector('input[name="tier"]:checked');
+  return checked ? checked.value : '中等';
+}
+
+function currentGrade() {
+  const select = document.getElementById('gradeLimit');
+  return select ? select.value : '';
+}
+
+function syncGradeHint() {
+  const hint = document.getElementById('gradeHint');
+  if (!hint) return;
+  const grade = currentGrade();
+  hint.className = 'block mt-1 text-[11px] ' + (grade ? 'text-slate-400' : 'text-amber-600');
+  if (!grade) {
+    hint.textContent = '还没选年级：会按全年级出题，可能包含更高年级的题目。';
+    return;
+  }
+  hint.textContent = SCOPE === 'outline'
+    ? '只出' + grade + '及以下的题：旧大纲节点本身没有年级，按题目自身的 K12 章节标签和来源卷名剔除更高年级的题。'
+    : '只出' + grade + '及以下的题，高于' + grade + '的题会被自动剔除。';
+}
+
+function renderTiers() {
+  const saved = draft();
+  const picked = saved.tier && TIERS.indexOf(saved.tier) >= 0 ? saved.tier : '中等';
+  document.getElementById('tierBox').innerHTML = TIERS.map(name =>
+    '<label class="tier-btn"><input type="radio" name="tier" value="' + esc(name) + '"' +
+      (name === picked ? ' checked' : '') + '>' + esc(name) + '</label>').join('');
+  document.querySelectorAll('input[name="tier"]').forEach(input => {
+    input.addEventListener('change', () => {
+      syncTierClasses();
+      saveDraft();
+      loadSupply();
+    });
+  });
+  syncTierClasses();
+}
+
+function conceptLabel(item) {
+  return String(item.name || item.title || item.id || '');
+}
+
+function legacyActions(node, parentRef) {
+  const name = conceptLabel(node);
+  const nodeId = esc(node.id);
+  const path = esc(node.path_text || name);
+  const child = '<button type="button" data-custom-base="child" data-parent="' + nodeId +
+    '" data-parent-label="' + path + '" title="在「' + esc(name) + '」下新增我的节点">＋子级</button>';
+  const sibling = parentRef && parentRef.id
+    ? '<button type="button" data-custom-base="sibling" data-parent="' + esc(parentRef.id) +
+      '" data-parent-label="' + esc(parentRef.path || '') + '" title="新增与「' + esc(name) + '」同级的节点">＋同级</button>'
+    : '';
+  return '<span class="custom-node-actions">' + child + sibling + '</span>';
+}
+
+function overlayActions(node) {
+  const name = conceptLabel(node);
+  const nodeId = esc(node.id);
+  const parentId = esc(node.parent_id || '');
+  const baseLabel = esc(node.base_path_text || '');
+  return '<span class="custom-node-actions">' +
+    '<button type="button" data-custom-base="child" data-parent="' + nodeId + '" title="在「' + esc(name) + '」下新增子级">＋子级</button>' +
+    '<button type="button" data-custom-base="sibling" data-parent="' + parentId + '" data-parent-label="' + baseLabel +
+      '" data-sibling="' + esc(name) + '" title="新增与「' + esc(name) + '」同级的节点">＋同级</button>' +
+    '<button type="button" data-custom-base="edit" data-node="' + nodeId + '" title="编辑「' + esc(name) + '」">✎</button>' +
+    '<button type="button" data-custom-base="delete" data-node="' + nodeId + '" data-name="' + esc(name) + '" title="删除「' + esc(name) + '」">🗑</button>' +
+  '</span>';
+}
+
+function overlayNodeHTML(node) {
+  const children = node.children || [];
+  const name = conceptLabel(node);
+  const count = Number(node.question_count) || 0;
+  const nodeId = esc(node.id);
+  const linkedNames = (node.links || []).map(link => link.name || '').join(' ');
+  const searchText = esc((name + ' ' + linkedNames).toLowerCase());
+  const actions = overlayActions(node);
+  const tag = '<span class="overlay-tag">自建</span>';
+  const radio = '<label class="concept-row overlay-row" data-name="' + searchText + '">' +
+    '<input type="radio" name="concept" value="' + nodeId + '"' +
+      ' data-name="' + esc(name) + '" data-grade="' + esc(node.grade || '') +
+      '" data-count="' + count + '" data-custom="1">' +
+    '<span>' + tag + esc(name) + '</span>' +
+    '<span class="count">' + count + ' 题</span>' +
+  '</label>';
+  if (!children.length) return '<div class="custom-leaf-row overlay-leaf">' + radio + actions + '</div>';
+  return '<details class="chapter overlay-chapter" data-title="' + searchText + '" open>' +
+    '<summary class="custom-summary"><span class="custom-summary-label">' + tag + esc(name) +
+      ' <span class="legend">（' + count + ' 题）</span></span>' + actions + '</summary>' +
+    '<div>' + radio + children.map(overlayNodeHTML).join('') + '</div>' +
+  '</details>';
+}
+
+function legacyNodeHTML(node, parentRef) {
+  const children = node.children || [];
+  const name = conceptLabel(node);
+  const count = Number(node.question_count) || 0;
+  const nodeId = esc(node.id);
+  const actions = legacyActions(node, parentRef);
+  const overlays = (OVERLAYS[node.id] || []).map(overlayNodeHTML).join('');
+  const radio = '<input type="radio" name="concept" value="' + nodeId + '"' +
+    ' data-name="' + esc(name) + '" data-grade="' + esc(node.grade || '') +
+    '" data-count="' + count + '">';
+  if (!children.length) {
+    const leaf = '<label class="concept-row" data-name="' + esc(name.toLowerCase()) + '">' +
+      radio + '<span>' + esc(name) + '</span><span class="count">' + count + ' 题</span></label>';
+    if (!overlays) return '<div class="custom-leaf-row legacy-leaf">' + leaf + actions + '</div>';
+    // 这一节下面有老师自己的节点：叶子本身仍可选（“本节”），下面再接我的节点。
+    return '<details class="chapter legacy-leaf-chapter" data-title="' + esc(name.toLowerCase()) + '" open>' +
+      '<summary class="custom-summary"><span class="custom-summary-label">' + esc(name) +
+        ' <span class="legend">（' + count + ' 题 · 我的节点 ' + (OVERLAYS[node.id] || []).length + '）</span></span>' +
+        actions + '</summary>' +
+      '<div><label class="concept-row legacy-self-row">' + radio + '<span>本节：' + esc(name) +
+        '</span><span class="count">' + count + ' 题</span></label>' + overlays + '</div>' +
+    '</details>';
+  }
+  return '<details class="chapter" data-title="' + esc(name.toLowerCase()) + '">' +
+    '<summary class="custom-summary"><span class="custom-summary-label">' + esc(name) +
+      ' <span class="legend">（' + (Number(node.concept_count) || 0) + ' 个知识点 · ' + count + ' 题）</span></span>' +
+      actions + '</summary>' +
+    '<div>' + children.map(child => legacyNodeHTML(child, { id: node.id, path: node.path_text || name })).join('') + overlays + '</div>' +
+  '</details>';
+}
+
+function customNodeHTML(node) {
+  const children = node.children || [];
+  const name = conceptLabel(node);
+  const count = Number(node.question_count) || 0;
+  const nodeId = esc(node.id);
+  const parentId = esc(node.parent_id || '');
+  // 搜索同时命中「节点名」和它关联的知识点名，避免老师只记得知识点却找不到节点。
+  const linkedNames = (node.links || []).map(link => link.name || '').join(' ');
+  const searchText = esc((name + ' ' + linkedNames).toLowerCase());
+  const actions = '<span class="custom-node-actions">' +
+    '<button type="button" data-custom-create="child" data-parent="' + nodeId + '" title="在「' + esc(name) + '」下新增子级">＋子级</button>' +
+    '<button type="button" data-custom-create="sibling" data-parent="' + parentId + '" data-sibling="' + esc(name) + '" title="新增与「' + esc(name) + '」同级的节点">＋同级</button>' +
+  '</span>';
+  const radio = '<label class="concept-row" data-name="' + searchText + '">' +
+    '<input type="radio" name="concept" value="' + nodeId + '"' +
+      ' data-name="' + esc(name) + '" data-grade="' + esc(node.grade || '') + '" data-count="' + count + '">' +
+    '<span>' + (children.length ? '整个节点：' : '') + esc(name) + '</span>' +
+    '<span class="count">' + count + ' 题</span>' +
+  '</label>';
+  if (!children.length) return '<div class="custom-leaf-row">' + radio + actions + '</div>';
+  return '<details class="chapter" data-title="' + searchText + '" open>' +
+    '<summary class="custom-summary"><span class="custom-summary-label">' + esc(name) +
+      ' <span class="legend">（' + (Number(node.concept_count) || 0) + ' 个知识点 · ' + count + ' 题）</span></span>' +
+      actions + '</summary>' +
+    '<div>' + radio + children.map(customNodeHTML).join('') + '</div>' +
+  '</details>';
+}
+
+function renderTree() {
+  const tree = document.getElementById('tree');
+  if (!ASSETS) { tree.innerHTML = '<p class="text-xs text-slate-400 p-3">大纲还没加载</p>'; return; }
+  if (SCOPE === 'outline') {
+    const systems = ASSETS.outline || [];
+    tree.innerHTML = systems.map(system =>
+      '<details class="book" data-title="' + esc(conceptLabel(system).toLowerCase()) + '">' +
+        '<summary class="custom-summary"><span class="custom-summary-label">' + esc(conceptLabel(system)) +
+          ' <span class="legend">（' + (Number(system.concept_count) || 0) + ' 个知识点）</span></span>' +
+          legacyActions(system, null) + '</summary>' +
+        '<div>' +
+          (system.children || []).map(child =>
+            legacyNodeHTML(child, { id: system.id, path: system.path_text || conceptLabel(system) })
+          ).join('') +
+          (OVERLAYS[system.id] || []).map(overlayNodeHTML).join('') +
+        '</div>' +
+      '</details>').join('') || '<p class="text-xs text-slate-400 p-3">这套大纲还没有数据</p>';
+  } else if (SCOPE === 'custom') {
+    const nodes = ASSETS.outline || [];
+    tree.innerHTML = nodes.map(customNodeHTML).join('') ||
+      '<div class="tree-empty">自定义大纲还没有节点。<br>点上方「＋ 新建节点」开始搭自己的大纲，节点可以先只写标题。</div>';
+  } else {
+    const books = ASSETS.outline || [];
+    tree.innerHTML = books.map(book =>
+      '<details class="book" data-title="' + esc(conceptLabel(book).toLowerCase()) + '">' +
+        '<summary>' + esc(conceptLabel(book)) + ' <span class="legend">（' +
+          (Number(book.concept_count) || 0) + ' 个知识点）</span></summary>' +
+        '<div>' + (book.chapters || []).map(chapter =>
+          '<details class="chapter" data-title="' + esc(conceptLabel(chapter).toLowerCase()) + '">' +
+            '<summary>' + esc(conceptLabel(chapter)) + ' <span class="legend">（' +
+              (Number(chapter.concept_count) || 0) + '）</span></summary>' +
+            '<div class="concept-list">' + (chapter.concepts || []).map(item =>
+              '<label class="concept-row" data-name="' + esc(conceptLabel(item).toLowerCase()) + '">' +
+                '<input type="radio" name="concept" value="' + esc(item.concept_id) + '"' +
+                  ' data-name="' + esc(conceptLabel(item)) + '" data-grade="' + esc(item.grade || '') + '">' +
+                '<span>' + esc(conceptLabel(item)) + '</span>' +
+              '</label>').join('') + '</div>' +
+          '</details>').join('') + '</div>' +
+      '</details>').join('') || '<p class="text-xs text-slate-400 p-3">这套大纲还没有数据</p>';
+  }
+  tree.querySelectorAll('input[name="concept"]').forEach(input => {
+    input.addEventListener('change', () => {
+      SELECTED = { id: input.value, name: input.dataset.name || '', grade: input.dataset.grade || '',
+        count: Number(input.dataset.count || 0) };
+      document.querySelectorAll('.concept-row').forEach(row => row.classList.toggle('checked', row.contains(input)));
+      renderSelected();
+      loadSupply();
+      saveDraft();
+    });
+  });
+  applySearch();
+  // 恢复上次选中的知识点
+  const saved = draft();
+  if (saved.concept_id && saved.scope === SCOPE) {
+    let input = null;
+    tree.querySelectorAll('input[name="concept"]').forEach(node => {
+      if (node.value === saved.concept_id) input = node;
+    });
+    if (input) {
+      input.checked = true;
+      SELECTED = { id: input.value, name: input.dataset.name || '', grade: input.dataset.grade || '',
+        count: Number(input.dataset.count || 0) };
+      document.querySelectorAll('.concept-row').forEach(row => row.classList.toggle('checked', row.contains(input)));
+      renderSelected();
+      loadSupply();
+    }
+  }
+}
+
+function syncTierClasses() {
+  document.querySelectorAll('.tier-btn').forEach(label => {
+    const input = label.querySelector('input');
+    label.classList.toggle('checked', Boolean(input && input.checked));
+  });
+}
+
+function renderSelected() {
+  const name = document.getElementById('selectedName');
+  const meta = document.getElementById('selectedMeta');
+  const button = document.getElementById('btnGenerate');
+  const ingest = document.getElementById('btnIngest');
+  if (!SELECTED) {
+    name.textContent = '还没选';
+    meta.textContent = '';
+    button.disabled = true;
+    if (ingest) ingest.disabled = true;
+    return;
+  }
+  if (ingest) ingest.disabled = BUSY;
+  name.textContent = SELECTED.name;
+  const selectedCustom = String(SELECTED.id).indexOf('cu-') === 0;
+  let metaText;
+  if (selectedCustom && SCOPE === 'outline') {
+    metaText = '我的节点 · 挂在这节旧大纲下';
+  } else {
+    metaText = (SCOPE === 'k12' ? 'K12 结构' : SCOPE === 'custom' ? '自定义大纲' : '学科网旧大纲') +
+      (SELECTED.grade ? ' · ' + SELECTED.grade : '');
+  }
+  if (selectedCustom || SCOPE === 'custom' || SCOPE === 'outline') {
+    const count = Number(SELECTED.count || 0);
+    metaText += ' · ' + count + ' 道可用题';
+    if (!count) metaText += (selectedCustom || SCOPE === 'custom') ? '（还没有关联知识点）' : '（这个知识点还没有题目）';
+  }
+  meta.textContent = metaText;
+  button.disabled = BUSY;
+}
+
+async function loadSupply() {
+  const box = document.getElementById('publishedInfo');
+  box.textContent = '';
+  if (!SELECTED) return;
+  const conceptId = SELECTED.id;
+  try {
+    const response = await fetch('/api/handout/supply/' + encodeURIComponent(conceptId));
+    if (!response.ok) return;
+    const data = await response.json();
+    if (!SELECTED || SELECTED.id !== conceptId) return;
+    SUPPLY = data;
+    const tier = currentTier();
+    const bands = [TIER_BANDS[tier], TIER_TARGETS[tier]].filter((value, index, list) =>
+      value && list.indexOf(value) === index);
+    const units = bands.map(band => (data.units || {})[band] || []).reduce((all, rows) => all.concat(rows), []);
+    const published = units.filter(unit => unit.status === 'published')
+      .sort((a, b) => (b.version || 0) - (a.version || 0))[0];
+    if (published) {
+      box.innerHTML = '这个知识点 × 「' + esc(currentTier()) + '」已有权威版本 v' + esc(published.version) +
+        '（' + (Number(published.item_count) || 0) + ' 题）；本次打磨发布后会替换它。' +
+        ' <a class="underline" href="/handout-prep?unit=' + esc(published.unit_id) + '">查看</a>';
+    } else {
+      const drafts = units.filter(unit => unit.status !== 'published');
+      box.textContent = drafts.length
+        ? '这个知识点 × 「' + currentTier() + '」还没有权威版本。'
+        : '这个知识点 × 「' + currentTier() + '」还没有做过。';
+    }
+  } catch (error) {
+    box.textContent = '';
+  }
+}
+
+function applySearch() {
+  const query = (SEARCH || '').trim().toLowerCase();
+  const tree = document.getElementById('tree');
+  if (!tree) return;
+  tree.querySelectorAll('.concept-row').forEach(row => {
+    const hit = !query || (row.dataset.name || '').indexOf(query) >= 0;
+    row.classList.toggle('hidden', !hit);
+    const wrap = row.closest('.custom-leaf-row');
+    if (wrap) wrap.classList.toggle('hidden', !hit);
+  });
+  tree.querySelectorAll('details.chapter').forEach(chapter => {
+    const titleHit = !!query && (chapter.dataset.title || '').indexOf(query) >= 0;
+    let visible = false;
+    chapter.querySelectorAll('.concept-row').forEach(row => { if (!row.classList.contains('hidden')) visible = true; });
+    if (titleHit) {
+      chapter.querySelectorAll('.concept-row').forEach(row => row.classList.remove('hidden'));
+      chapter.querySelectorAll('.custom-leaf-row').forEach(row => row.classList.remove('hidden'));
+      visible = true;
+    }
+    chapter.classList.toggle('hidden', !!query && !visible);
+    if (query && visible) chapter.setAttribute('open', 'open');
+  });
+  tree.querySelectorAll('details.book').forEach(book => {
+    const titleHit = !!query && (book.dataset.title || '').indexOf(query) >= 0;
+    if (titleHit) {
+      book.querySelectorAll('.concept-row, details.chapter, .custom-leaf-row').forEach(node => node.classList.remove('hidden'));
+    }
+    const visible = Array.from(book.querySelectorAll('.concept-row')).some(row => !row.classList.contains('hidden'));
+    book.classList.toggle('hidden', !!query && !visible && !titleHit);
+    if (query && (visible || titleHit)) book.setAttribute('open', 'open');
+  });
+  syncEmptyState(query);
+}
+
+// 搜不到时不要让树看起来「坏了」：直接给一个按关键词新建节点的入口。
+function syncEmptyState(query) {
+  const tree = document.getElementById('tree');
+  if (!tree) return;
+  let empty = tree.querySelector('.tree-empty-search');
+  const anyVisible = Array.from(tree.querySelectorAll('.concept-row'))
+    .some(row => !row.classList.contains('hidden') && row.offsetParent !== null);
+  const baseEmpty = tree.querySelector('.tree-empty:not(.tree-empty-search)');
+  if (!query || anyVisible) {
+    if (empty) empty.remove();
+    if (baseEmpty) baseEmpty.classList.remove('hidden');
+    return;
+  }
+  if (baseEmpty) baseEmpty.classList.add('hidden');
+  const keyword = String(SEARCH || '').trim();
+  if (!empty) {
+    empty = document.createElement('div');
+    empty.className = 'tree-empty tree-empty-search';
+    tree.appendChild(empty);
+  }
+  empty.innerHTML = '<p>「' + esc(keyword) + '」没有匹配的节点。</p>' +
+    (SCOPE === 'custom'
+      ? '<button type="button" data-custom-create="root" data-new-title="' + esc(keyword) + '">＋ 新建「' + esc(keyword) + '」</button>'
+      : '<p class="mt-1">换个关键词，或换一套大纲再找。</p>');
+}
+
+// 切换大纲时只认最后一次请求：先点的 k12 响应晚到，不能把它画进自定义大纲的树里。
+let ASSETS_SEQ = 0;
+
+async function setScope(scope) {
+  SCOPE = scope === 'outline' ? 'outline' : scope === 'custom' ? 'custom' : 'k12';
+  const seq = ++ASSETS_SEQ;
+  localStorage.setItem('handout_polish_scope', SCOPE);
+  document.querySelectorAll('.scope-btn').forEach(button => {
+    const active = button.dataset.scope === SCOPE;
+    button.classList.toggle('bg-white', active);
+    button.classList.toggle('shadow-sm', active);
+    button.classList.toggle('text-violet-700', active);
+    button.classList.toggle('font-semibold', active);
+    button.classList.toggle('text-slate-500', !active);
+    button.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+  const manageRow = document.getElementById('customManageRow');
+  if (manageRow) {
+    manageRow.classList.toggle('hidden', SCOPE !== 'custom');
+    manageRow.classList.toggle('flex', SCOPE === 'custom');
+  }
+  const outlineRow = document.getElementById('outlineHintRow');
+  if (outlineRow) {
+    outlineRow.classList.toggle('hidden', SCOPE !== 'outline');
+    outlineRow.classList.toggle('flex', SCOPE === 'outline');
+  }
+  document.getElementById('tree').innerHTML = '<p class="text-xs text-slate-400 p-3">正在切换大纲…</p>';
+  SELECTED = null;
+  SUPPLY = null;
+  renderSelected();
+  syncGradeHint();
+  document.getElementById('publishedInfo').textContent = '';
+  try {
+    const response = await fetch('/api/handout/assets?scope=' + encodeURIComponent(SCOPE));
+    const data = await response.json();
+    if (seq !== ASSETS_SEQ) return;
+    ASSETS = data;
+    OVERLAYS = (data && data.custom_overlays) || {};
+    renderTree();
+    saveDraft();
+  } catch (error) {
+    if (seq !== ASSETS_SEQ) return;
+    document.getElementById('tree').innerHTML = '<p class="text-xs text-rose-500 p-3">大纲加载失败：' + esc(error.message) + '</p>';
+  }
+}
+
+async function refreshCurrentAssets(payload, meta) {
+  const requested = SCOPE;
+  const seq = ++ASSETS_SEQ;
+  // 刚保存的节点如果不在当前搜索结果里，先把搜索清掉，保存后能直接看到它。
+  if (meta && meta.reason === 'save' && SEARCH) {
+    SEARCH = '';
+    const searchBox = document.getElementById('conceptSearch');
+    if (searchBox) searchBox.value = '';
+  }
+  try {
+    const response = await fetch('/api/handout/assets?scope=' + encodeURIComponent(requested));
+    const data = await response.json();
+    if (seq !== ASSETS_SEQ || requested !== SCOPE) return;
+    ASSETS = data;
+    OVERLAYS = (data && data.custom_overlays) || {};
+    const valid = new Set();
+    const walk = node => {
+      if (!node || !node.id) return;
+      valid.add(String(node.id));
+      (node.children || []).forEach(walk);
+    };
+    ((data && data.outline) || []).forEach(walk);
+    Object.keys(OVERLAYS).forEach(baseId => (OVERLAYS[baseId] || []).forEach(walk));
+    // 旧大纲叶子不在这棵自定义树里，不能因为没出现在 valid 里就把选择清掉。
+    if (SELECTED && String(SELECTED.id).indexOf('cu-') === 0 && !valid.has(String(SELECTED.id))) {
+      SELECTED = null;
+    }
+    renderTree();
+    renderSelected();
+    if (meta && meta.reason === 'save' && meta.nodeId) {
+      revealOutlineNode(meta.nodeId);
+    }
+  } catch (error) {
+    document.getElementById('tree').innerHTML = '<p class="text-xs text-rose-500 p-3">大纲加载失败：' + esc(error.message) + '</p>';
+  }
+}
+
+// 保存后把新节点所在的 details 全部展开，并滚到它那里，避免“保存了却找不到”。
+function revealOutlineNode(nodeId) {
+  const tree = document.getElementById('tree');
+  if (!tree) return;
+  const target = String(nodeId);
+  const input = Array.from(tree.querySelectorAll('input[name="concept"]'))
+    .find(node => String(node.value) === target);
+  if (!input) return;
+  let element = input;
+  while (element && element !== tree) {
+    if (element.tagName === 'DETAILS') element.open = true;
+    element = element.parentElement;
+  }
+  const row = input.closest('.concept-row') || input.closest('.custom-leaf-row');
+  if (row && row.scrollIntoView) {
+    try { row.scrollIntoView({ block: 'center' }); } catch (error) { /* 老浏览器忽略 */ }
+  }
+}
+
+function currentSourceScope() {
+  return SCOPE === 'outline' ? 'outline' : SCOPE === 'k12' ? 'k12' : '';
+}
+
+function openCustomOutline(options) {
+  if (!window.CustomOutline) return;
+  window.CustomOutline.open(Object.assign({ sourceScope: currentSourceScope(), onChange: refreshCurrentAssets }, options || {}));
+}
+
+function openCustomCreate(parentId, title, siblingName, parentLabel) {
+  if (!window.CustomOutline) return;
+  // parentId 为 null/undefined 时挂在当前选中的节点下；显式传 '' 则建根节点。
+  const parent = parentId == null ? (SCOPE === 'custom' && SELECTED ? String(SELECTED.id) : '') : String(parentId);
+  window.CustomOutline.openCreate({
+    parentId: parent,
+    parentLabel: parentLabel || '',
+    sourceScope: currentSourceScope(),
+    title: title || '',
+    siblingName: siblingName || '',
+    onChange: refreshCurrentAssets,
+  });
+}
+
+function selectedOutlinePath() {
+  if (!SELECTED) return '';
+  const target = String(SELECTED.id);
+  const walk = nodes => {
+    for (const node of nodes || []) {
+      if (!node) continue;
+      if (String(node.id) === target) return node.path_text || conceptLabel(node);
+      const hit = walk(node.children);
+      if (hit) return hit;
+    }
+    return '';
+  };
+  const hit = walk(ASSETS && ASSETS.outline);
+  if (hit) return hit;
+  for (const baseId of Object.keys(OVERLAYS)) {
+    const overlayHit = walk(OVERLAYS[baseId]);
+    if (overlayHit) return overlayHit;
+  }
+  return SELECTED.name || '';
+}
+
+function openCustomEdit(nodeId) {
+  if (!window.CustomOutline) return;
+  window.CustomOutline.open({
+    editId: String(nodeId),
+    sourceScope: currentSourceScope(),
+    onChange: refreshCurrentAssets,
+  });
+}
+
+async function deleteCustomNode(nodeId, name) {
+  if (!window.CustomOutline) return;
+  if (!window.confirm('删除「' + name + '」及其全部下级节点？')) return;
+  try {
+    const response = await fetch('/api/handout/custom-outline/nodes/' + encodeURIComponent(nodeId), {
+      method: 'DELETE',
+      headers: { 'X-Local-Token': window.__localToken || '' },
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.detail || ('请求失败 ' + response.status));
+    if (SELECTED && String(SELECTED.id) === String(nodeId)) SELECTED = null;
+    await refreshCurrentAssets();
+  } catch (error) {
+    document.getElementById('selectedMeta').textContent = '删除失败：' + error.message;
+  }
+}
+
+function showResultError(message) {
+  document.getElementById('resultTitle').textContent = '生成失败';
+  document.getElementById('resultBody').innerHTML =
+    '<div class="rounded-lg bg-rose-50 px-3 py-2 text-rose-700">' + esc(message) + '</div>' +
+    ((String(SELECTED && SELECTED.id || '').indexOf('cu-') === 0 || SCOPE === 'custom')
+      ? '<p class="text-[11px] text-slate-400">自定义节点可以先只写标题，但要有题才能生成：给它或下级节点关联 K12 / 学科网知识点，或者把它挂到有题的旧大纲节点下面。</p>'
+      : '<p class="text-[11px] text-slate-400">大纲树的每个知识点后面都显示题量：选一个不是 0 题的知识点，或调整年级上限后再试。</p>');
+  document.getElementById('resultCard').classList.remove('hidden');
+}
+
+async function generate() {
+  if (!SELECTED || BUSY) return;
+  const selectedCustom = String(SELECTED.id).indexOf('cu-') === 0;
+  if ((selectedCustom || SCOPE === 'custom' || SCOPE === 'outline') && Number(SELECTED.count || 0) === 0) {
+    document.getElementById('status').textContent = '';
+    showResultError((selectedCustom || SCOPE === 'custom')
+      ? '「' + SELECTED.name + '」这个节点还没有可用的题：先关联 K12 / 学科网知识点，或给它增加带关联的下级节点。'
+      : '「' + SELECTED.name + '」这个知识点在题库里还没有题目，生成不出讲义：换一个有题的知识点，或先在题库里把题目关联到它。');
+    return;
+  }
+  BUSY = true;
+  const button = document.getElementById('btnGenerate');
+  const status = document.getElementById('status');
+  button.disabled = true;
+  button.textContent = '生成中，请勿关闭页面…（约 1 分钟）';
+  status.textContent = '';
+  document.getElementById('resultCard').classList.add('hidden');
+  try {
+    const dateParams = window.HandoutDateFilter ? window.HandoutDateFilter.params() : {};
+    // 挂在旧大纲下的“我的节点”本身就是自定义节点，生成时按 custom 解析。
+    const requestScope = String(SELECTED.id).indexOf('cu-') === 0 ? 'custom' : SCOPE;
+    const data = await postJSON('/api/handout/lessons/generate', {
+      mode: 'polish',
+      concept_id: SELECTED.id,
+      concept_name: SELECTED.name,
+      outline_scope: requestScope,
+      tier: currentTier(),
+      grade: currentGrade(),
+      variant_count: Number(document.getElementById('variantCount').value) || 0,
+      created_from: dateParams.created_from || '',
+      created_to: dateParams.created_to || '',
+    });
+    const summary = data.summary || {};
+    document.getElementById('resultTitle').textContent = '生成完成';
+    const modules = (summary.modules || []).join(' / ');
+    const grade = (summary.polish || {}).grade || currentGrade();
+    const polishInfo = summary.polish || {};
+    const rangeText = polishInfo.created_from
+      ? (polishInfo.created_from === polishInfo.created_to
+        ? ' · 题目录入 ' + esc(polishInfo.created_from)
+        : ' · 题目录入 ' + esc(polishInfo.created_from) + ' ~ ' + esc(polishInfo.created_to))
+      : '';
+    document.getElementById('resultBody').innerHTML =
+      '<div class="rounded-lg bg-emerald-50 px-3 py-2 text-emerald-800">' +
+        '已生成：<b>' + esc(modules || SELECTED.name) + '</b> · ' + (summary.paper_items || 0) + ' 道题' +
+        (grade ? ' · 年级上限 ' + esc(grade) : ' · 未限年级') +
+        rangeText +
+      '</div>' +
+      '<a class="inline-flex items-center gap-1 text-violet-700 font-semibold underline" href="/handout-prep?lesson=' +
+        data.lesson_id + '&edit=1"><i class="fas fa-arrow-right"></i>打开备课台（编辑模式）</a>' +
+      '<p class="text-[11px] text-slate-400 break-all">lesson_id=' + data.lesson_id + '</p>' +
+      ((summary.warnings && summary.warnings.length)
+        ? '<ul class="text-[11px] text-amber-700 space-y-1">' +
+            summary.warnings.map(item => '<li>· ' + esc(item) + '</li>').join('') + '</ul>'
+        : '');
+    document.getElementById('resultCard').classList.remove('hidden');
+    status.textContent = '生成完成，点上面的链接进备课台继续打磨。';
+    saveDraft();
+  } catch (error) {
+    status.textContent = '生成失败：' + error.message;
+    showResultError(error.message);
+  } finally {
+    BUSY = false;
+    button.disabled = !SELECTED;
+    button.innerHTML = '<i class="fas fa-wand-magic-sparkles mr-1"></i>生成打磨版本';
+  }
+}
+
+document.querySelectorAll('.scope-btn').forEach(button => {
+  button.addEventListener('click', () => { void setScope(button.dataset.scope); });
+});
+document.getElementById('manageCustomOutline').addEventListener('click', () => openCustomOutline());
+document.getElementById('createCustomNode').addEventListener('click', () => openCustomCreate(null, ''));
+document.getElementById('addUnderOutlineNode').addEventListener('click', () => {
+  if (!SELECTED) {
+    document.getElementById('selectedMeta').textContent = '先在上面的旧大纲里点一个节点，再点这里。';
+    return;
+  }
+  const custom = String(SELECTED.id).indexOf('cu-') === 0;
+  openCustomCreate(SELECTED.id, '', '', custom ? '' : selectedOutlinePath());
+});
+document.getElementById('tree').addEventListener('click', event => {
+  const baseButton = event.target.closest('[data-custom-base]');
+  if (baseButton) {
+    event.preventDefault();
+    event.stopPropagation();
+    const action = baseButton.dataset.customBase;
+    if (action === 'child' || action === 'sibling') {
+      openCustomCreate(
+        baseButton.dataset.parent || '',
+        '',
+        baseButton.dataset.sibling || '',
+        baseButton.dataset.parentLabel || ''
+      );
+    } else if (action === 'edit') {
+      openCustomEdit(baseButton.dataset.node);
+    } else if (action === 'delete') {
+      void deleteCustomNode(baseButton.dataset.node, baseButton.dataset.name || '');
+    }
+    return;
+  }
+  const button = event.target.closest('[data-custom-create]');
+  if (!button) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const parent = button.hasAttribute('data-parent') ? button.dataset.parent : null;
+  openCustomCreate(parent, button.dataset.newTitle || '', button.dataset.sibling || '');
+});
+document.getElementById('conceptSearch').addEventListener('input', event => {
+  SEARCH = event.target.value;
+  applySearch();
+});
+// 搜不到时按回车就直接用关键词建节点；能搜到就保持浏览，不误建。
+document.getElementById('conceptSearch').addEventListener('keydown', event => {
+  if (event.key !== 'Enter' || SCOPE !== 'custom') return;
+  const keyword = String(event.target.value || '').trim();
+  if (!keyword) return;
+  const tree = document.getElementById('tree');
+  const anyVisible = Array.from(tree.querySelectorAll('.concept-row'))
+    .some(row => !row.classList.contains('hidden') && row.offsetParent !== null);
+  if (anyVisible) return;
+  event.preventDefault();
+  openCustomCreate(null, keyword);
+});
+document.getElementById('variantCount').addEventListener('change', saveDraft);
+document.getElementById('gradeLimit').addEventListener('change', () => {
+  syncGradeHint();
+  saveDraft();
+});
+document.getElementById('btnGenerate').addEventListener('click', () => { void generate(); });
+
+// ---------------------------------------------------------------------------
+// 补题：学科网 Word → 直接入题库 → 发布为该知识点的权威版本
+// ---------------------------------------------------------------------------
+const INGEST = { items: [], sourceFile: '', busy: false, duplicateCount: 0 };
+
+function ingestOpen() {
+  if (!SELECTED) return;
+  document.getElementById('ingestTarget').textContent =
+    '目标知识点：' + SELECTED.name + ' · 程度：' + currentTier() + '（发布的权威版本就是这个知识点这份程度的）';
+  document.getElementById('ingestModal').classList.remove('hidden');
+}
+
+function ingestClose() {
+  document.getElementById('ingestModal').classList.add('hidden');
+}
+
+function currentTier() {
+  const checked = document.querySelector('input[name="tier"]:checked');
+  return checked ? checked.value : '中等';
+}
+
+function ingestReset() {
+  INGEST.items = [];
+  INGEST.sourceFile = '';
+  INGEST.duplicateCount = 0;
+  document.getElementById('ingestList').innerHTML = '';
+  document.getElementById('ingestStatus').textContent = '';
+  document.getElementById('ingestConfirm').disabled = true;
+}
+
+function ingestRender() {
+  const host = document.getElementById('ingestList');
+  host.innerHTML = INGEST.items.map((item, index) => {
+    const dupId = Number(item.duplicate_of || 0);
+    const badge = dupId > 0
+      ? '<span class="badge bg-amber-100 text-amber-700">库里已有 · #' + dupId + '</span>'
+      : '<span class="badge bg-violet-100 text-violet-700">新题</span>';
+    const stepName = { concept_check: '概念辨析', example: '例题', variant: '变式' }[item.step] || '变式';
+    return '<div class="border border-slate-100 rounded-lg p-2 ' + (item.skip ? 'opacity-40' : '') + '">' +
+      '<div class="flex flex-wrap items-center gap-2 text-xs mb-1">' +
+        '<span class="font-medium text-slate-700">' + esc(item.label) + '</span>' + badge +
+        '<span class="text-slate-400">' + esc(stepName) + ' · ' +
+          esc(LEVEL_LABELS[item.difficulty] || item.difficulty) + '</span>' +
+        '<span class="ml-auto flex items-center gap-2">' +
+          '<select data-ingest="step" data-i="' + index + '" class="field !py-0.5 !text-[11px]" style="width:6.5rem">' +
+            ['example', 'variant', 'concept_check'].map(key =>
+              '<option value="' + key + '"' + (item.step === key ? ' selected' : '') + '>' +
+              ({ example: '例题', variant: '变式', concept_check: '辨析' })[key] + '</option>').join('') +
+          '</select>' +
+          '<label class="flex items-center gap-1 text-[11px] text-slate-500">' +
+            '<input type="checkbox" data-ingest="skip" data-i="' + index + '"' + (item.skip ? ' checked' : '') + '>不要' +
+          '</label>' +
+        '</span>' +
+      '</div>' +
+      '<div class="ingest-preview text-xs text-slate-700 bg-slate-50 rounded px-2 py-1 max-h-24 overflow-hidden"></div>' +
+      (item.warnings && item.warnings.length
+        ? '<div class="text-[11px] text-amber-600 mt-1">' + esc(item.warnings.join('；')) + '</div>' : '') +
+      '</div>';
+  }).join('');
+  host.querySelectorAll('.ingest-preview').forEach((node, index) => {
+    node.innerHTML = ingestHtml(INGEST.items[index].content);
+    renderMath(node);
+  });
+  host.querySelectorAll('[data-ingest="step"]').forEach(node => {
+    node.addEventListener('change', () => {
+      INGEST.items[Number(node.dataset.i)].step = node.value;
+    });
+  });
+  host.querySelectorAll('[data-ingest="skip"]').forEach(node => {
+    node.addEventListener('change', () => {
+      INGEST.items[Number(node.dataset.i)].skip = node.checked;
+      ingestRender();
+    });
+  });
+  const keep = INGEST.items.filter(item => !item.skip).length;
+  const fresh = INGEST.items.filter(item => !item.skip && !Number(item.duplicate_of || 0)).length;
+  document.getElementById('ingestConfirm').disabled = !keep || INGEST.busy;
+  document.getElementById('ingestConfirm').textContent = '';
+  document.getElementById('ingestConfirm').innerHTML =
+    '<i class="fas fa-check mr-1"></i>入库并发布（新录 ' + fresh + ' 题 / 共 ' + keep + ' 题）';
+}
+
+function ingestHtml(text) {
+  return esc(text || '').replace(/!\[[^\]]*\]\(([^)]+)\)/g, '<img src="$1" alt="">').replace(/\n/g, '<br>');
+}
+
+async function ingestPreview(file) {
+  const status = document.getElementById('ingestStatus');
+  status.innerHTML = '<span class="text-violet-700"><i class="fas fa-spinner fa-spin mr-1"></i>正在读 Word、切题、查重…</span>';
+  const body = new FormData();
+  body.append('file', file);
+  body.append('concept_id', SELECTED.id);
+  body.append('scope', SCOPE);
+  body.append('tier', currentTier());
+  try {
+    const data = await postJSON('/api/handout/bank/preview', body, { form: true });
+    INGEST.items = data.items || [];
+    INGEST.sourceFile = data.source_file || file.name;
+    INGEST.duplicateCount = data.duplicate_count || 0;
+    status.innerHTML = '<span class="text-emerald-600"><i class="fas fa-check mr-1"></i>' +
+      INGEST.items.length + ' 题：新题 ' + (data.new_count || 0) +
+      '、库里已有 ' + INGEST.duplicateCount + '（自动复用，不会重复录）</span>';
+    ingestRender();
+  } catch (error) {
+    status.innerHTML = '<span class="text-rose-600">' + esc(error.message) + '</span>';
+  }
+}
+
+async function ingestCommit() {
+  if (INGEST.busy) return;
+  const items = INGEST.items.filter(item => !item.skip);
+  if (!items.length) return;
+  const difficulty = document.getElementById('ingestDifficulty').value;
+  const payload = {
+    concept_id: SELECTED.id,
+    scope: SCOPE,
+    tier: currentTier(),
+    source: document.getElementById('ingestSource').value.trim() || '学科网',
+    source_file: INGEST.sourceFile,
+    items: items.map(item => Object.assign({}, item, {
+      difficulty: difficulty || item.difficulty,
+    })),
+  };
+  INGEST.busy = true;
+  const button = document.getElementById('ingestConfirm');
+  button.disabled = true;
+  button.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>正在入库并发布…';
+  try {
+    const data = await postJSON('/api/handout/bank/ingest', payload);
+    document.getElementById('ingestStatus').innerHTML =
+      '<span class="text-emerald-600"><i class="fas fa-check mr-1"></i>已入库 ' +
+      (data.created_count || 0) + ' 题、复用 ' + (data.reused_count || 0) +
+      ' 题；已发布为该知识点的权威版本（v' + ((data.unit || {}).version || '?') + '）</span>';
+    INGEST.items = [];
+    INGEST.busy = false;
+    setTimeout(() => { ingestClose(); loadSupply(); }, 1600);
+  } catch (error) {
+    document.getElementById('ingestStatus').innerHTML = '<span class="text-rose-600">' + esc(error.message) + '</span>';
+    INGEST.busy = false;
+    ingestRender();
+  }
+}
+
+document.getElementById('btnIngest').addEventListener('click', ingestOpen);
+document.getElementById('ingestClose').addEventListener('click', ingestClose);
+document.getElementById('ingestModal').addEventListener('click', event => {
+  if (event.target.id === 'ingestModal') ingestClose();
+});
+document.getElementById('ingestDrop').addEventListener('click', () => document.getElementById('ingestFile').click());
+document.getElementById('ingestFile').addEventListener('change', () => {
+  const file = document.getElementById('ingestFile').files && document.getElementById('ingestFile').files[0];
+  if (file) void ingestPreview(file);
+});
+['dragenter', 'dragover'].forEach(name => document.getElementById('ingestDrop').addEventListener(name, event => {
+  event.preventDefault();
+  event.currentTarget.classList.add('border-violet-400');
+}));
+['dragleave', 'drop'].forEach(name => document.getElementById('ingestDrop').addEventListener(name, event => {
+  event.preventDefault();
+  event.currentTarget.classList.remove('border-violet-400');
+}));
+document.getElementById('ingestDrop').addEventListener('drop', event => {
+  const file = event.dataTransfer.files && event.dataTransfer.files[0];
+  if (file) void ingestPreview(file);
+});
+document.getElementById('ingestConfirm').addEventListener('click', () => { void ingestCommit(); });
+
+(async function init() {
+  renderTiers();
+  if (window.HandoutDateFilter) {
+    window.HandoutDateFilter.mount(document.getElementById('polishDateFilterHost'));
+  }
+  const saved = draft();
+  if (saved.variants != null) document.getElementById('variantCount').value = saved.variants;
+  if (saved.grade) {
+    const gradeSelect = document.getElementById('gradeLimit');
+    const matched = Array.from(gradeSelect.options).some(option => option.value === saved.grade);
+    if (matched) gradeSelect.value = saved.grade;
+  }
+  syncGradeHint();
+  await setScope(SCOPE);
+})();
+</script>
+</body>
+</html>

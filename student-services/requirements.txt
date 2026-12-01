@@ -1,0 +1,3 @@
+# No dependencies are bundled. Versions tested are recorded in the private test evidence.
+fastapi>=0.115,<1
+uvicorn>=0.30,<1

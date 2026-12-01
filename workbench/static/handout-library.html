@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<link rel="stylesheet" href="/static/css/local-base.css">
+<script src="/static/js/local-math.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>讲义库 · 知识点 × 难度</title>
+<link rel="icon" type="image/svg+xml" href="/static/workbench-symbol.svg">
+
+
+<link rel="stylesheet" href="/static/css/handout-mobile.css">
+<script src="/static/js/custom-outline.js?v=20261106s"></script>
+<style>
+  :root {
+    --brand: #8B5CF6; --brand-deep: #6D28D9; --brand-light: #EDE9FE; --brand-lighter: #F5F3FF;
+  }
+  body { background: #F8F6FF; font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+  .brand-bg { background: var(--brand); }
+  .brand-text { color: var(--brand); }
+  .cell { transition: all .15s; cursor: pointer; }
+  .cell:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(139,92,246,.18); }
+  .badge-pub { background: #EDE9FE; color: #4C1D95; border: 1px solid #C4B5FD; }
+  .badge-draft { background: #FEF3C7; color: #92400E; border: 1px solid #FCD34D; }
+  .badge-none { background: #F1F5F9; color: #94A3B8; border: 1px dashed #CBD5E1; }
+  .drawer { transition: transform .22s ease; }
+  .drawer-hidden { transform: translateX(105%); }
+  .chev { transition: transform .15s ease; }
+  .chapter-block[open] > summary .chev, .grade-block[open] > summary .chev { transform: rotate(90deg); }
+</style>
+</head>
+<body class="min-h-screen">
+<header class="brand-bg text-white">
+  <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <i class="fas fa-layer-group text-xl"></i>
+      <div>
+        <h1 class="text-lg font-semibold tracking-wide">讲义库</h1>
+        <p id="librarySubtitle" class="text-xs text-violet-100">按上海教材章节（年级 → 章 → 知识点 × 难度）查看已固化的讲义资产</p>
+      </div>
+    </div>
+    <nav class="flex items-center gap-2 text-sm">
+      <a href="/handout-home" class="px-3 py-1.5 rounded-md bg-white/10 hover:bg-white/20">← 模块六</a>
+      <a href="/handout-intake" class="px-3 py-1.5 rounded-md bg-white/15 hover:bg-white/25">＋ 新建讲义</a>
+      <a href="/handout-import" class="px-3 py-1.5 rounded-md bg-white/15 hover:bg-white/25">Word 讲义转换</a>
+      <a href="/handout-prep" class="px-3 py-1.5 rounded-md bg-white/15 hover:bg-white/25">备课台</a>
+      <a href="/" class="px-3 py-1.5 rounded-md bg-white/10 hover:bg-white/20">题库首页</a>
+    </nav>
+  </div>
+      <a href="/finished-handouts" class="px-3 py-1.5 rounded-md bg-white/15 hover:bg-white/25">成品讲义</a>
+    </header>
+
+<main class="max-w-7xl mx-auto px-6 py-6">
+  <div class="flex flex-wrap items-center gap-3 mb-4 text-sm">
+    <div class="inline-flex items-center gap-1 rounded-lg bg-slate-100 p-1" role="tablist" aria-label="讲义库结构">
+      <button type="button" role="tab" aria-selected="true" data-library-scope="k12"
+        class="rounded-md px-3 py-1.5 text-xs font-semibold">K12 结构</button>
+      <button type="button" role="tab" aria-selected="false" data-library-scope="outline"
+        class="rounded-md px-3 py-1.5 text-xs text-slate-500">学科网大纲</button>
+      <button type="button" role="tab" aria-selected="false" data-library-scope="custom"
+        class="rounded-md px-3 py-1.5 text-xs text-slate-500">自定义大纲</button>
+    </div>
+    <button type="button" id="manageCustomOutline" class="hidden rounded-lg border border-violet-200 bg-white px-3 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50">管理自定义大纲</button>
+    <label class="relative flex-1 min-w-[240px] max-w-md">
+      <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+      <input id="librarySearch" type="search" autocomplete="off"
+        placeholder="搜索年级 / 章 / 知识点 / ID，空格分隔多个词"
+        aria-label="搜索讲义知识点"
+        class="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-violet-200 focus:border-violet-400">
+    </label>
+    <label class="flex items-center gap-2 text-slate-600">
+      <input id="onlyExisting" type="checkbox" class="accent-purple-600"> 只看已有
+    </label>
+    <span id="summary" class="text-slate-500"></span>
+  </div>
+  <p id="pageNote" class="text-xs text-emerald-600 mb-3"></p>
+  <div id="groups" class="space-y-8"></div>
+</main>
+
+<aside id="drawer" class="drawer drawer-hidden fixed top-0 right-0 h-full w-[460px] bg-white shadow-2xl border-l border-slate-200 z-40 flex flex-col">
+  <div class="px-5 py-4 border-b flex items-center justify-between">
+    <div>
+      <h2 id="drawerTitle" class="font-semibold text-slate-800">单元详情</h2>
+      <p id="drawerSub" class="text-xs text-slate-500"></p>
+    </div>
+    <button onclick="closeDrawer()" class="text-slate-400 hover:text-slate-700"><i class="fas fa-times"></i></button>
+  </div>
+  <div id="drawerBody" class="p-5 overflow-y-auto text-sm space-y-3"></div>
+</aside>
+
+<script>
+const LEVELS = [
+  { key: 'level_1', name: '容易' }, { key: 'level_2', name: '较易' },
+  { key: 'level_3', name: '中等' }, { key: 'level_4', name: '较难' },
+  { key: 'level_5', name: '难' },
+];
+let ASSETS = null;
+let CONCEPT_INDEX = Object.create(null);
+let LIBRARY_SCOPE = (function () {
+  const saved = localStorage.getItem('handout_library_scope');
+  return saved === 'outline' || saved === 'custom' ? saved : 'k12';
+})();
+const GRADE_ALIASES = {
+  '六年级上册': '六上', '六年级下册': '六下',
+  '七年级上册': '七上', '七年级下册': '七下',
+  '八年级上册': '八上', '八年级下册': '八下',
+  '九年级上册': '九上', '九年级下册': '九下',
+  '五四衔接': '五四衔接',
+};
+
+// 界面只出现中文：步骤、难度档、单元状态的英文键统一在此翻译，未知键原样兜底。
+const STEP_LABELS = {
+  concept_check: '概念辨析', example: '例题详解', variant: '变式训练',
+  review: '复习巩固', homework: '课后作业',
+};
+const STATUS_LABELS = { draft: '草稿', published: '已发布', retired: '已被新版取代', rendered: '已生成', failed: '生成失败' };
+
+function stepLabel(step) {
+  return STEP_LABELS[step] || String(step || '题目');
+}
+
+function statusLabel(status) {
+  return STATUS_LABELS[status] || String(status || '');
+}
+
+function levelLabel(key) {
+  const found = LEVELS.find(level => level.key === key);
+  return found ? found.name : String(key || '');
+}
+
+function esc(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+async function api(path, options) {
+  const response = await fetch(path, Object.assign({ headers: {} }, options || {}));
+  if (!response.ok) throw new Error('请求失败 ' + response.status);
+  return response.json();
+}
+
+function unitBadge(list) {
+  if (!list || !list.length) return '<span class="badge-none px-2 py-1 rounded text-xs">未做</span>';
+  const published = list.filter(u => u.status === 'published');
+  const drafts = list.filter(u => u.status !== 'published');
+  if (published.length) {
+    const unit = published.sort((a, b) => b.version - a.version)[0];
+    return '<span class="badge-pub px-2 py-1 rounded text-xs">v' + unit.version + ' · ' + unit.item_count + ' 题</span>';
+  }
+  const unit = drafts.sort((a, b) => b.version - a.version)[0];
+  return '<span class="badge-draft px-2 py-1 rounded text-xs">草稿 v' + unit.version + ' · ' + unit.item_count + ' 题</span>';
+}
+
+function supplyText(supply, key) {
+  const bucket = (supply || {})[key] || { total: 0, non_choice: 0 };
+  if (!bucket.total) return '<span class="text-slate-300">—</span>';
+  return '<span class="text-slate-500 text-xs">' + bucket.total + ' 题<span class="text-slate-400">/解答 ' + bucket.non_choice + '</span></span>';
+}
+
+function hasUnits(concept) {
+  return Object.values(concept.units || {}).some(list => list.length > 0);
+}
+
+function isFullConceptIdTerm(term) {
+  return /^math_[0-9a-z]+_(?:cpt|skl)\d+(?:@[0-9a-z]+)?$/i.test(term);
+}
+
+function termMatchesConcept(term, concept, hay) {
+  if (isFullConceptIdTerm(term)) {
+    const stableId = String(concept.concept_id || '').split('@')[0].toLowerCase();
+    return stableId === term.split('@')[0] || String(concept.concept_id || '').toLowerCase() === term;
+  }
+  return hay.indexOf(term) >= 0;
+}
+
+function conceptHaystack(concept, group, grade) {
+  const baseId = String(concept.concept_id || '').split('@')[0];
+  return [grade, GRADE_ALIASES[grade] || '', group.name, concept.name, concept.concept_id, baseId]
+    .map(value => String(value == null ? '' : value).toLowerCase())
+    .join(' ');
+}
+
+// 章节组按 sort_order 排，并跨组按 concept_id 去重：种子组（999xx）排在最后，
+// 它的 concept 若已在真实章节出现就会被这里吃掉，空组自然不渲染。
+function buildLibraryGroups() {
+  const seen = new Set();
+  const groups = [];
+  ((ASSETS && ASSETS.groups) || [])
+    .slice()
+    .sort((a, b) => {
+      const left = Number(a.sort_order || 0);
+      const right = Number(b.sort_order || 0);
+      if (left <= 0 && right > 0) return 1;
+      if (right <= 0 && left > 0) return -1;
+      return left - right;
+    })
+    .forEach(group => {
+      const concepts = [];
+      (group.concepts || []).forEach(concept => {
+        if (seen.has(concept.concept_id)) return;
+        seen.add(concept.concept_id);
+        concepts.push(concept);
+      });
+      if (!concepts.length) return;
+      groups.push(Object.assign({}, group, { concepts: concepts }));
+    });
+  return groups;
+}
+
+function groupByGrade(groups) {
+  const order = [];
+  const byName = new Map();
+  groups.forEach(group => {
+    const grade = group.grade || (LIBRARY_SCOPE === 'custom' ? '自定义大纲' : '未分年级');
+    let bucket = byName.get(grade);
+    if (!bucket) {
+      bucket = { grade: grade, groups: [] };
+      byName.set(grade, bucket);
+      order.push(bucket);
+    }
+    bucket.groups.push(group);
+  });
+  return order;
+}
+
+function countText(total, visible, covered, isSearching, onlyExisting) {
+  if (isSearching) return visible + ' / ' + total + ' 个知识点';
+  if (onlyExisting) return covered + ' 个有讲义';
+  return total + ' 个知识点';
+}
+
+function renderTable(concepts) {
+  return '<table class="w-full text-sm"><thead class="bg-slate-50 text-slate-500">' +
+    '<tr><th class="text-left px-4 py-2 font-medium">知识点</th>' +
+    LEVELS.map(level => '<th class="px-3 py-2 font-medium">' + level.name + '</th>').join('') +
+    '</tr></thead><tbody>' +
+    concepts.map(concept =>
+      '<tr class="border-t border-slate-100 hover:bg-slate-50/60">' +
+        '<td class="px-4 py-2 text-slate-700">' + esc(concept.name) +
+          '<div class="text-[11px] text-slate-400">' + esc(concept.concept_id) + '</div></td>' +
+        LEVELS.map(level => {
+          const units = (concept.units || {})[level.key] || [];
+          return '<td class="px-3 py-2 text-center cell" data-concept="' + esc(concept.concept_id) +
+            '" data-level="' + level.key + '">' + unitBadge(units) +
+            '<div class="mt-1">' + supplyText(concept.supply, level.key) + '</div></td>';
+        }).join('') +
+      '</tr>'
+    ).join('') +
+    '</tbody></table>';
+}
+
+function render() {
+  const root = document.getElementById('groups');
+  const onlyExisting = document.getElementById('onlyExisting').checked;
+  const searchInput = document.getElementById('librarySearch');
+  const query = (searchInput ? searchInput.value : '').trim();
+  const terms = query ? query.toLowerCase().split(/\s+/).filter(Boolean) : [];
+  const allGroups = buildLibraryGroups();
+  const buckets = groupByGrade(allGroups);
+  const conceptIndex = Object.create(null);
+  allGroups.forEach(group => {
+    (group.concepts || []).forEach(concept => {
+      if (!conceptIndex[concept.concept_id]) {
+        conceptIndex[concept.concept_id] = { concept: concept, group: group };
+      }
+    });
+  });
+  CONCEPT_INDEX = conceptIndex;
+
+  let totalVisible = 0;
+  let totalCovered = 0;
+  let gradeHtml = '';
+  buckets.forEach(bucket => {
+    let gradeChapters = 0;
+    let gradeTotal = 0;
+    let gradeVisible = 0;
+    let gradeCovered = 0;
+    const chapterHtml = [];
+    bucket.groups.forEach(group => {
+      const base = (group.concepts || []).filter(concept => !onlyExisting || hasUnits(concept));
+      const total = base.length;
+      gradeTotal += total;
+      const concepts = terms.length
+        ? base.filter(concept => {
+            const hay = conceptHaystack(concept, group, bucket.grade);
+            return terms.every(term => termMatchesConcept(term, concept, hay));
+          })
+        : base;
+      if (!concepts.length) return;
+      const covered = concepts.filter(hasUnits).length;
+      gradeChapters += 1;
+      gradeVisible += concepts.length;
+      gradeCovered += covered;
+      totalVisible += concepts.length;
+      totalCovered += covered;
+      const searching = terms.length > 0;
+      const chapterCount = countText(total, concepts.length, covered, searching, onlyExisting);
+      chapterHtml.push(
+        '<details class="chapter-block bg-white rounded-lg shadow-sm overflow-hidden"' + (searching ? ' open' : '') + '>' +
+          '<summary class="cursor-pointer select-none px-4 py-3 flex items-center gap-3 hover:bg-slate-50">' +
+            '<i class="fas fa-chevron-right text-[10px] text-slate-400 chev"></i>' +
+            '<span class="text-base font-semibold text-slate-800">' + esc(group.name) + '</span>' +
+            '<span class="text-xs text-slate-400">' + esc(chapterCount) +
+              (!searching && !onlyExisting && covered ? ' · 已出 ' + covered : '') +
+            '</span>' +
+          '</summary>' +
+          '<div class="overflow-hidden">' + renderTable(concepts) + '</div>' +
+        '</details>'
+      );
+    });
+    if (!gradeChapters) return;
+    const searching = terms.length > 0;
+    const gradeCount = countText(gradeTotal, gradeVisible, gradeCovered, searching, onlyExisting);
+    gradeHtml +=
+      '<details class="grade-block bg-white rounded-xl shadow-sm overflow-hidden" open>' +
+        '<summary class="cursor-pointer select-none px-4 py-3 flex items-center gap-3 hover:bg-slate-50">' +
+          '<i class="fas fa-chevron-right text-[10px] text-slate-400 chev"></i>' +
+          '<span class="text-lg font-semibold text-slate-800">' + esc(bucket.grade) + '</span>' +
+          '<span class="text-xs text-slate-400">' + gradeChapters + ' 章 · ' + gradeCount +
+            (!searching && !onlyExisting && gradeCovered ? ' · 已出 ' + gradeCovered : '') +
+          '</span>' +
+        '</summary>' +
+        '<div class="p-3 space-y-3">' + chapterHtml.join('') + '</div>' +
+      '</details>';
+  });
+
+  root.innerHTML = gradeHtml || ('<div class="bg-white rounded-lg shadow-sm p-8 text-center text-slate-400">' +
+    (query ? '没有匹配「' + esc(query) + '」的知识点' : '还没有知识点') + '</div>');
+
+  const orphans = (ASSETS && ASSETS.orphans) || [];
+  if (orphans.length && !onlyExisting && !query) {
+    const section = document.createElement('section');
+    section.innerHTML =
+      '<div class="flex items-baseline gap-3 mb-2">' +
+        '<h2 class="text-base font-semibold text-slate-800">未分组知识点</h2>' +
+        '<span class="text-xs text-slate-400">这些知识点还没归到知识组，但讲义已经生成</span>' +
+      '</div>' +
+      '<div class="bg-white rounded-lg shadow-sm overflow-hidden"><table class="w-full text-sm">' +
+        '<thead class="bg-slate-50 text-slate-500"><tr>' +
+        '<th class="text-left px-4 py-2 font-medium">知识点</th>' +
+        '<th class="px-3 py-2 font-medium">难度档</th>' +
+        '<th class="px-3 py-2 font-medium">状态</th>' +
+        '<th class="px-3 py-2 font-medium">题量</th>' +
+        '</tr></thead><tbody></tbody></table></div>';
+    const tbody = section.querySelector('tbody');
+    orphans.forEach(unit => {
+      const row = document.createElement('tr');
+      row.className = 'border-t border-slate-100 hover:bg-slate-50/60 cursor-pointer';
+      row.dataset.unit = unit.unit_id;
+      row.innerHTML =
+        '<td class="px-4 py-2 text-slate-700">' + esc(unit.concept_name || unit.title) +
+          '<div class="text-[11px] text-slate-400">' + esc(unit.concept_id) + '</div></td>' +
+        '<td class="px-3 py-2 text-center text-slate-600">' + esc(levelLabel(unit.level_band)) + '</td>' +
+        '<td class="px-3 py-2 text-center">' + unitBadge([unit]) + '</td>' +
+        '<td class="px-3 py-2 text-center text-slate-500">' + (unit.item_count || 0) + '</td>';
+      tbody.appendChild(row);
+    });
+    root.appendChild(section);
+  }
+
+  const totalAll = allGroups.reduce((sum, group) => sum + (group.concepts || []).length, 0);
+  let summary;
+  if (query) {
+    summary = '匹配 ' + totalVisible + ' 个知识点（全库 ' + totalAll + ' 个）';
+  } else if (onlyExisting) {
+    summary = '已出讲义 ' + totalCovered + ' 个知识点';
+  } else {
+    summary = '共 ' + totalVisible + ' 个知识点';
+  }
+  if (!onlyExisting) summary += '，已有讲义 ' + totalCovered + ' 个';
+  if (orphans.length && !onlyExisting && !query) {
+    summary += '（另含 ' + orphans.length + ' 个未分组单元）';
+  }
+  document.getElementById('summary').textContent = summary;
+}
+
+async function openUnitById(unitId) {
+  const drawer = document.getElementById('drawer');
+  drawer.classList.remove('drawer-hidden');
+  document.getElementById('drawerTitle').textContent = '单元详情';
+  document.getElementById('drawerSub').textContent = '';
+  document.getElementById('drawerBody').innerHTML = '<p class="text-slate-400 text-xs">加载中…</p>';
+  const unit = await api('/api/handout/units/' + unitId);
+  renderUnitDetail(unit);
+}
+
+function unitDetailHTML(unit) {
+  const items = (unit.items || []).map(item =>
+    '<li class="flex items-start gap-2 py-1 border-b border-slate-100">' +
+      '<span class="text-xs px-1.5 py-0.5 rounded bg-violet-50 text-violet-700">' + esc(stepLabel(item.step)) + '</span>' +
+      '<span class="text-slate-600 text-xs">题号 #' + item.question_id + ' · ' + esc(levelLabel(item.difficulty) || '待定难度') + '</span>' +
+    '</li>').join('');
+  return '<div class="text-xs text-slate-500">版本 v' + unit.version + ' · 状态 ' + esc(statusLabel(unit.status)) +
+      ' · ' + (unit.items || []).length + ' 题 · 约 ' + unit.est_minutes + ' 分钟</div>' +
+    '<ul class="mt-2">' + items + '</ul>' +
+    '<div class="mt-4 flex items-center gap-3 flex-wrap">' +
+      (unit.status === 'published'
+        ? '<span class="text-xs text-emerald-600">当前权威版本</span>'
+        : '<button id="btnPublish" class="text-xs px-3 py-1.5 rounded-md text-white brand-bg">发布为权威版本</button>') +
+      '<button id="btnDeleteUnit" class="text-xs px-3 py-1.5 rounded-md border border-rose-200 text-rose-600 hover:bg-rose-50">删除这个版本</button>' +
+      '<a class="text-sm brand-text hover:underline" href="/handout-prep?unit=' + unit.id + '">在备课台打开</a>' +
+    '</div>';
+}
+
+function renderUnitDetail(unit, titleText) {
+  document.getElementById('drawerTitle').textContent = titleText || unit.title;
+  document.getElementById('drawerSub').textContent = '';
+  document.getElementById('drawerBody').innerHTML = unitDetailHTML(unit);
+  const publish = document.getElementById('btnPublish');
+  if (publish) {
+    publish.addEventListener('click', async () => {
+      publish.disabled = true;
+      try {
+        await postJSON('/api/handout/units/' + unit.id + '/publish', {});
+        publish.outerHTML = '<span class="text-xs text-emerald-600">当前权威版本</span>';
+        await refreshAssets();
+        note('已把「' + unit.title + '」v' + unit.version + ' 设为这个知识点×难度的权威版本，旧的权威版本会自动标为「已被新版取代」。');
+      } catch (error) {
+        publish.disabled = false;
+        publish.textContent = '发布失败';
+      }
+    });
+  }
+  document.getElementById('btnDeleteUnit').addEventListener('click', () => deleteUnit(unit));
+}
+
+async function deleteUnit(unit) {
+  const label = unit.title + ' v' + unit.version + '（' + statusLabel(unit.status) + '）';
+  const count = (unit.items || []).length;
+  const ok = confirm('删除「' + label + '」？\n\n会一并删掉这个版本的 ' + count +
+    ' 条题目编排，已经用过它的讲义课次会移除这个单元。删除后不可恢复。');
+  if (!ok) return;
+  const button = document.getElementById('btnDeleteUnit');
+  if (button) { button.disabled = true; button.textContent = '删除中…'; }
+  try {
+    const result = await sendJSON('/api/handout/units/' + unit.id, 'DELETE');
+    closeDrawer();
+    await refreshAssets();
+    note('已删除「' + label + '」：清掉题目编排 ' + (result.items_deleted || 0) + ' 条，' +
+      '讲义课次解除引用 ' + ((result.lessons_updated || []).length) + ' 条，' +
+      '保留课堂笔记 ' + (result.notes_detached || 0) + ' 条。');
+  } catch (error) {
+    if (button) { button.disabled = false; button.textContent = '删除这个版本'; }
+    document.getElementById('drawerSub').textContent = error.message || '删除失败';
+  }
+}
+
+async function openUnit(conceptId, level) {
+  const entry = CONCEPT_INDEX[conceptId];
+  if (!entry) return;
+  const concept = entry.concept;
+  const units = (concept.units || {})[level] || [];
+  const drawer = document.getElementById('drawer');
+  drawer.classList.remove('drawer-hidden');
+  document.getElementById('drawerTitle').textContent = concept.name + ' · ' + levelLabel(level);
+  document.getElementById('drawerSub').textContent = units.length ? '' : '还没做过这一档';
+  const body = document.getElementById('drawerBody');
+  if (!units.length) {
+    body.innerHTML = '<p class="text-slate-500">这一档还没有讲义。到「＋ 新建讲义」用这个知识点生成一份，就会出现在这里。</p>';
+    return;
+  }
+  body.innerHTML = '<p class="text-slate-400 text-xs">加载中…</p>';
+  const unit = await api('/api/handout/units/' + units[0].unit_id);
+  renderUnitDetail(unit, concept.name + ' · ' + levelLabel(level));
+}
+
+function closeDrawer() { document.getElementById('drawer').classList.add('drawer-hidden'); }
+
+function note(text) { document.getElementById('pageNote').textContent = text; }
+
+function applyLibraryScopeUI() {
+  document.querySelectorAll('[data-library-scope]').forEach(button => {
+    const active = button.getAttribute('data-library-scope') === LIBRARY_SCOPE;
+    button.classList.toggle('bg-white', active);
+    button.classList.toggle('shadow-sm', active);
+    button.classList.toggle('text-violet-700', active);
+    button.classList.toggle('text-slate-500', !active);
+    button.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+  const subtitle = document.getElementById('librarySubtitle');
+  if (subtitle) {
+    subtitle.textContent = LIBRARY_SCOPE === 'outline'
+      ? '按学科网旧大纲（体系 → 章 → 知识点 × 难度）查看已固化的讲义资产'
+      : LIBRARY_SCOPE === 'custom'
+        ? '按自定义大纲（老师自建节点 → 知识点 × 难度）查看已固化的讲义资产'
+        : '按上海教材章节（年级 → 章 → 知识点 × 难度）查看已固化的讲义资产';
+  }
+  const manage = document.getElementById('manageCustomOutline');
+  if (manage) manage.classList.toggle('hidden', LIBRARY_SCOPE !== 'custom');
+  const search = document.getElementById('librarySearch');
+  if (search) {
+    search.placeholder = LIBRARY_SCOPE === 'outline'
+      ? '搜索体系 / 章 / 知识点 / ID，空格分隔多个词'
+      : LIBRARY_SCOPE === 'custom'
+        ? '搜索自定义节点 / 知识点 / ID，空格分隔多个词'
+        : '搜索年级 / 章 / 知识点 / ID，空格分隔多个词';
+  }
+}
+
+async function refreshAssets() {
+  ASSETS = await api('/api/handout/assets?scope=' + encodeURIComponent(LIBRARY_SCOPE));
+  applyLibraryScopeUI();
+  render();
+}
+
+async function setLibraryScope(scope) {
+  const next = scope === 'outline' ? 'outline' : scope === 'custom' ? 'custom' : 'k12';
+  if (next === LIBRARY_SCOPE && ASSETS) return;
+  LIBRARY_SCOPE = next;
+  localStorage.setItem('handout_library_scope', next);
+  applyLibraryScopeUI();
+  document.getElementById('groups').innerHTML =
+    '<div class="bg-white rounded-lg shadow-sm p-8 text-center text-slate-400">加载中…</div>';
+  try {
+    await refreshAssets();
+  } catch (error) {
+    document.getElementById('groups').innerHTML =
+      '<div class="bg-white rounded-lg shadow-sm p-8 text-center text-rose-500">加载讲义库失败：' +
+      esc(error.message || error) + '</div>';
+  }
+}
+
+async function postJSON(url, body) {
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Local-Token': window.__localToken || '' },
+    body: JSON.stringify(body || {}),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.detail || ('请求失败 ' + response.status));
+  return data;
+}
+
+async function sendJSON(url, method) {
+  const response = await fetch(url, {
+    method: method,
+    headers: { 'X-Local-Token': window.__localToken || '' },
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.detail || ('请求失败 ' + response.status));
+  return data;
+}
+
+document.getElementById('onlyExisting').addEventListener('change', render);
+document.querySelectorAll('[data-library-scope]').forEach(button => {
+  button.addEventListener('click', () => { void setLibraryScope(button.getAttribute('data-library-scope')); });
+});
+document.getElementById('manageCustomOutline').addEventListener('click', () => {
+  if (!window.CustomOutline) return;
+  window.CustomOutline.open({
+    onChange: async () => {
+      if (LIBRARY_SCOPE !== 'custom') return;
+      try {
+        await refreshAssets();
+      } catch (error) {
+        note('自定义大纲更新后刷新失败：' + (error.message || error));
+      }
+    },
+  });
+});
+
+const searchInput = document.getElementById('librarySearch');
+let searchTimer = null;
+searchInput.addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(render, 120);
+});
+searchInput.addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    searchInput.value = '';
+    render();
+  }
+});
+
+document.getElementById('groups').addEventListener('click', event => {
+  if (!(event.target instanceof Element)) return;
+  const cell = event.target.closest('.cell');
+  if (cell) {
+    openUnit(cell.dataset.concept, cell.dataset.level);
+    return;
+  }
+  const orphan = event.target.closest('tr[data-unit]');
+  if (orphan) openUnitById(Number(orphan.dataset.unit));
+});
+
+(async function init() {
+  applyLibraryScopeUI();
+  try {
+    ASSETS = await api('/api/handout/assets?scope=' + encodeURIComponent(LIBRARY_SCOPE));
+  } catch (error) {
+    document.getElementById('groups').innerHTML =
+      '<div class="bg-white rounded-lg shadow-sm p-8 text-center text-rose-500">加载讲义库失败：' +
+      esc(error.message || error) + '</div>';
+    return;
+  }
+  render();
+})();
+</script>
+</body>
+</html>

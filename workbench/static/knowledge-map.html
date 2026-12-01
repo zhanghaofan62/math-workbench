@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<link rel="stylesheet" href="/static/css/local-base.css">
+<script src="/static/js/local-math.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>知识星图 · 学科网 / K12</title>
+    <link rel="stylesheet" href="/static/css/knowledge-map.css?v=4">
+</head>
+<body class="km-body">
+    <header class="km-header">
+        <div class="km-header-main">
+            <a class="km-back" href="/" title="返回题库工作台">← 题库</a>
+            <div class="km-title">
+                <h1>知识星图</h1>
+                <p>学科网大纲 / K12 上海教材 · 点一颗星就钻进去</p>
+            </div>
+            <div class="km-tabs" role="tablist" aria-label="大纲来源">
+                <button type="button" class="km-tab hidden" data-scope="k12" role="tab" aria-selected="false">K12 上海教材</button>
+                <button type="button" class="km-tab is-active" data-scope="outline" role="tab" aria-selected="true">学科网大纲</button>
+            </div>
+        </div>
+        <div class="km-stats" id="km-stats"></div>
+    </header>
+
+    <main class="km-main">
+        <aside class="km-sidebar" id="km-sidebar">
+            <div class="km-dir-head">
+                <span>目录索引</span>
+                <button type="button" class="km-dir-btn" id="km-dir-collapse" title="全部收起">收起</button>
+            </div>
+            <div class="km-dir-search-wrap">
+                <input type="search" id="km-dir-search" class="km-dir-search" placeholder="搜索知识点 / 章节…" autocomplete="off">
+            </div>
+            <nav class="km-dir" id="km-dir" aria-label="大纲目录"></nav>
+            <div class="km-dir-foot" id="km-dir-foot"></div>
+        </aside>
+
+        <section class="km-stage" id="km-stage">
+            <div class="km-crumbs" id="km-crumbs"></div>
+            <svg id="km-svg" class="km-svg" role="img" aria-label="知识星图"></svg>
+
+            <div class="km-zoom" id="km-zoom">
+                <button type="button" data-zoom="in" title="放大">＋</button>
+                <button type="button" data-zoom="out" title="缩小">－</button>
+                <button type="button" data-zoom="reset" title="恢复默认视角">⟲</button>
+            </div>
+            <div class="km-card km-info" id="km-info" hidden></div>
+            <div class="km-legend" id="km-legend"></div>
+            <div class="km-tooltip" id="km-tooltip" hidden></div>
+            <div class="km-loading" id="km-loading">正在读取知识点…</div>
+        </section>
+    </main>
+
+    <div class="km-modal" id="km-modal" hidden>
+        <div class="km-modal-box" role="dialog" aria-modal="true" aria-labelledby="km-modal-title">
+            <h2 id="km-modal-title">新增节点</h2>
+            <p class="km-modal-sub" id="km-modal-sub"></p>
+            <input type="text" id="km-modal-input" class="km-modal-input" maxlength="60" placeholder="节点名称，例如「十字相乘法」">
+            <p class="km-modal-error" id="km-modal-error" hidden></p>
+            <div class="km-modal-actions">
+                <button type="button" class="km-btn" id="km-modal-cancel">取消</button>
+                <button type="button" class="km-btn km-btn-primary" id="km-modal-ok">确定</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/knowledge-map.js?v=4"></script>
+</body>
+</html>

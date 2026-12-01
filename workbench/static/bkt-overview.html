@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<link rel="stylesheet" href="/static/css/local-base.css">
+<script src="/static/js/local-math.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BKT 学生总览台</title>
+  
+  <style>
+    body { font-family: Inter, "Microsoft YaHei", sans-serif; }
+    .card { border: 1px solid #e2e8f0; border-radius: 16px; background: white; }
+    .chip { display:inline-flex; align-items:center; gap:.35rem; border-radius:999px; padding:.25rem .6rem; font-size:11px; }
+    .danger { color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; }
+    .muted { color:#64748b; }
+    button:disabled { opacity:.5; cursor:not-allowed; }
+    #targetDate { overflow-wrap: anywhere; word-break: break-word; }
+    @media (max-width: 640px) {
+      main { padding: 12px; }
+      header > div:first-child { min-width: 0; max-width: 100%; }
+      header > div:last-child { width: 100%; }
+      header > div:last-child button { flex: 1 1 calc(50% - .5rem); justify-content: center; }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-violet-50/40 text-slate-800">
+  <main class="mx-auto max-w-7xl p-4 md:p-7">
+    <header class="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-widest text-violet-600">模块三 · BKT</p>
+        <h1 class="mt-1 text-2xl font-black">学生总览台</h1>
+        <p id="targetDate" class="mt-1 text-sm text-slate-500">正在读取学生与题包日期…</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button id="refresh" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"><i class="fa-solid fa-rotate mr-1"></i>刷新</button>
+        <button id="openReview" class="hidden rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-sm font-semibold text-violet-800">打开最近审核页</button>
+        <button id="identify" class="rounded-xl border border-violet-200 bg-violet-600 px-3 py-2 text-sm font-semibold text-white"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>AI 识别知识点</button>
+        <button id="startPreview" class="rounded-xl bg-violet-700 px-3 py-2 text-sm font-semibold text-white"><i class="fa-solid fa-play mr-1"></i>确认知识点并开始预演</button>
+      </div>
+    </header>
+
+    <section class="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">
+      手动预演生成次日题包。留空表示本次不新增，已有教师指定点继续有效。没有输入知识点也可以直接按 BKT 规则预演。预演结果会进入审核页；关闭页面不会丢失，审核截止前可从这里重新打开。
+    </section>
+    <p id="message" class="mb-3 min-h-5 text-sm text-slate-600" role="status"></p>
+    <div id="automation" class="mb-4"></div>
+    <section id="students" class="space-y-3"></section>
+    <nav id="pagination" class="mt-5 flex justify-center gap-2"></nav>
+  </main>
+
+  <script>
+  (() => {
+    const $ = (id) => document.getElementById(id);
+    const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+    const state = { page: 1, pageSize: 100, data: null, rows: [], identified: {}, identifiedTexts: {}, inputTexts: {}, manualSearch: {} };
+    async function api(url, options = {}) {
+      const cookieToken = document.cookie.match(/(?:^|; )local_token=([^;]*)/);
+      const token = localStorage.getItem('local_token') || window.__localToken || (cookieToken ? decodeURIComponent(cookieToken[1]) : '');
+      const response = await fetch(url, {cache:'no-store', ...options, headers:{'X-Local-Token':token, ...(options.headers || {})}});
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.detail || `HTTP ${response.status}`);
+      return body;
+    }
+    function studentState(id) {
+      if (!state.identified[id]) state.identified[id] = { items: [], unresolved: [] };
+      return state.identified[id];
+    }
+    function masteryLine(items) {
+      if (!items.length) return '<span class="text-slate-400">暂无掌握概率记录</span>';
+      return items.map((item) => `<span class="chip bg-slate-100 text-slate-700">${esc(item.name)} ${Math.round(Number(item.effective_mastery_probability ?? item.mastery_probability ?? 0) * 100)}%${item.state_kind === 'inferred' ? ' · 图谱推断' : ` · ${Number(item.direct_attempt_count ?? item.attempt_count ?? 0)} 次作答`}</span>`).join('');
+    }
+    function pointsMarkup(id) {
+      const local = studentState(id);
+      const candidates = local.items.map((item, index) => `<div class="flex flex-wrap items-center gap-2 rounded-lg ${item.blocked ? 'bg-red-50 ring-1 ring-red-300' : 'bg-violet-50'} px-3 py-2 text-xs ${item.blocked ? 'text-red-800' : 'text-violet-900'}"><span class="font-semibold">${esc(item.name)}</span><span class="text-[10px]">${esc(item.shanghai_grade || '上海年级待核')} · ${esc(item.shanghai_chapter || '章节待核')}</span>${item.blocked ? `<span class="font-bold text-red-700">${esc(item.warning)}</span>` : '<span class="text-emerald-700">可确认</span>'}<span class="ml-auto text-[10px] text-slate-500">依据：${esc(item.source_text || '手动选择')}</span><button type="button" data-remove-candidate="${index}" data-student="${id}" class="rounded-md border border-slate-300 bg-white px-2 py-1">删除</button></div>`).join('');
+      const unresolved = local.unresolved.map((item, index) => `<div class="flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"><strong>待手动选择</strong><span>${esc(item.source_text)}</span><span class="ml-auto text-[10px]">${esc(item.reason || '未定位到 Concept')}</span><button type="button" data-remove-unresolved="${index}" data-student="${id}" class="rounded-md border border-amber-400 bg-white px-2 py-1">删除此片段</button></div>`).join('');
+      return `${candidates}${unresolved}`;
+    }
+    function render() {
+      document.querySelectorAll('[data-teacher-words]').forEach((input) => { state.inputTexts[input.dataset.teacherWords] = input.value; });
+      const data = state.data;
+      $('targetDate').textContent = `手动预演目标：${data.target_job_date}（当天 01:30 发布） · K12 图谱 ${data.graph_version || '未导入'}`;
+      const automation = data.automation || {};
+      const recoverable = data.recoverable_review;
+      $('openReview').classList.toggle('hidden', !recoverable);
+      $('openReview').textContent = recoverable ? `恢复 ${recoverable.job_date} 审核页` : '打开最近审核页';
+      if (automation.job_date || automation.stage) {
+        const linkDate = automation.job_date || data.target_job_date;
+        $('automation').innerHTML = `<div class="card flex flex-wrap items-center justify-between gap-2 p-3 text-xs"><span>题包 ${esc(linkDate)} · ${esc(automation.status || '未开始')} · ${esc(automation.stage || '')}</span><a class="rounded-lg bg-violet-50 px-3 py-2 font-semibold text-violet-800" href="/bkt-review?job_date=${encodeURIComponent(linkDate)}">打开审核 / 查看状态</a></div>`;
+      } else $('automation').innerHTML = '';
+      if (data.history?.length) $('automation').innerHTML += `<div class="mt-2 flex flex-wrap items-center gap-2 text-[10px]"><span class="font-semibold text-slate-500">最近预演记录：</span>${data.history.map((item) => `<a class="rounded-lg border border-slate-200 bg-white px-2 py-1 text-slate-700" href="/bkt-review?job_date=${encodeURIComponent(item.job_date)}">${esc(item.job_date)} · ${esc(item.status)} · ${Number(item.round_count || 1)} 轮</a>`).join('')}</div>`;
+      $('students').innerHTML = data.students.length ? data.students.map((student) => {
+        const local = studentState(student.student_id);
+        const activePoints = (student.designated_points || []).map((item) => `<span class="inline-flex flex-wrap items-center gap-1 rounded-full bg-violet-100 px-2 py-1 text-[10px] text-violet-900">${esc(item.name)} ${Math.round(Number(item.mastery_probability ?? .15) * 100)}% · ${Number(item.calibration_attempt_count || 0)}/3 次新作答 <button data-skill-action="unconfirm_weak" data-student="${student.student_id}" data-skill="${esc(item.skill_id)}" class="rounded border border-violet-300 bg-white px-1.5 py-0.5">取消</button><button data-skill-action="reset_weak" data-student="${student.student_id}" data-skill="${esc(item.skill_id)}" class="rounded border border-violet-300 bg-white px-1.5 py-0.5">重新判弱</button></span>`).join('') || '<span class="text-slate-400">暂无有效教师指定点</span>';
+        const targets = [...(student.bkt_targets || []), ...(student.probe_targets || [])].map((item) => `<span class="chip bg-amber-50 text-amber-900">${esc(item.name || item.target_skill_id)} ${Math.round(Number(item.effective_mastery_probability ?? item.mastery_probability ?? 0) * 100)}%</span>`).join('') || '<span class="text-slate-400">暂无 BKT 目标记录</span>';
+        const shortages = (student.teacher_designated_shortages || []).map((item) => `<p class="mt-1 font-semibold text-red-700">${esc(item.message)}</p>`).join('');
+        const currentTargets = (student.bkt_targets || []).map((item) => `<span class="chip bg-amber-50 text-amber-900">${esc(item.name || item.target_skill_id)} ${Math.round(Number(item.effective_mastery_probability ?? item.mastery_probability ?? 0) * 100)}%</span>`).join('') || '<span class="text-slate-400">暂无 BKT 弱点目标</span>';
+        return `<article class="card p-3 md:p-4"><div class="grid gap-3 md:grid-cols-[minmax(180px,1fr)_minmax(300px,2fr)_auto] md:items-center"><div><details><summary class="cursor-pointer list-none"><span class="font-bold">${esc(student.name)}</span><span class="ml-2 text-[10px] text-slate-500">${esc(student.grade)} ${esc(student.class_name)}</span></summary><p class="mt-2 text-[10px] text-slate-400">展开下方 BKT 数据查看知识点掌握情况。</p></details></div><input data-teacher-words="${student.student_id}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" placeholder="今日指定知识点：口语描述，例如‘分数算不清，方程也不会’"><button data-search-toggle="${student.student_id}" class="rounded-lg border border-slate-300 px-3 py-2 text-xs">手动选 Concept</button></div><div data-candidate-list="${student.student_id}" class="mt-2 space-y-1.5">${pointsMarkup(student.student_id)}</div><div data-search-panel="${student.student_id}" class="mt-2 hidden rounded-xl border border-slate-200 bg-slate-50 p-2"><input data-node-search="${student.student_id}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" placeholder="搜索 K12 Concept"><div data-node-results="${student.student_id}" class="mt-2 max-h-48 space-y-1 overflow-auto"></div></div><details class="mt-3 rounded-lg bg-slate-50 p-3"><summary class="cursor-pointer text-xs font-semibold">${esc(student.name)} 的 BKT 知识点数据</summary><h3 class="mt-3 text-[10px] font-bold text-slate-500">当前掌握概率（直接作答 / 图谱推断）</h3><div class="mt-1 flex flex-wrap gap-1">${masteryLine(student.mastery || [])}</div><h3 class="mt-3 text-[10px] font-bold text-slate-500">教师指定薄弱点（15% 起点、3 次新作答后按直接概率判断解除）</h3><div class="mt-1 flex flex-wrap gap-1">${activePoints}</div><h3 class="mt-3 text-[10px] font-bold text-slate-500">本次 BKT 目标</h3><div class="mt-1 flex flex-wrap gap-1">${currentTargets}${(student.probe_targets || []).map((item) => `<span class="chip bg-sky-50 text-sky-900">探查：${esc(item.name || item.target_skill_id)}</span>`).join('')}</div><h3 class="mt-3 text-[10px] font-bold text-slate-500">最近预演实际选题</h3><div class="mt-1 flex flex-wrap gap-1">${Object.entries(student.selection_trace || {}).map(([questionId, item]) => `<span class="chip bg-slate-100 text-slate-700">题目 #${esc(questionId)} · ${esc(item.knowledge_point_id || '')}</span>`).join('') || '<span class="text-slate-400">暂无预演选题</span>'}</div>${shortages}</details></article>`;
+      }).join('') : '<div class="card p-8 text-center text-sm text-slate-500">暂无学生档案</div>';
+      document.querySelectorAll('[data-teacher-words]').forEach((input) => {
+        input.value = state.inputTexts[input.dataset.teacherWords] || '';
+        input.dataset.identifiedText = state.identifiedTexts[input.dataset.teacherWords] || '';
+      });
+      $('pagination').innerHTML = data.total_pages > 1 ? `<button data-page="-1" ${data.page <= 1 ? 'disabled' : ''} class="rounded-lg border bg-white px-3 py-2 text-xs">上一页</button><span class="px-2 py-2 text-xs">${data.page} / ${data.total_pages}</span><button data-page="1" ${data.page >= data.total_pages ? 'disabled' : ''} class="rounded-lg border bg-white px-3 py-2 text-xs">下一页</button>` : '';
+      document.querySelectorAll('[data-remove-candidate]').forEach((button) => button.addEventListener('click', () => {
+        const local = studentState(button.dataset.student); local.items.splice(Number(button.dataset.removeCandidate), 1); render();
+      }));
+      document.querySelectorAll('[data-remove-unresolved]').forEach((button) => button.addEventListener('click', () => {
+        const local = studentState(button.dataset.student); local.unresolved.splice(Number(button.dataset.removeUnresolved), 1); render();
+      }));
+      document.querySelectorAll('[data-skill-action]').forEach((button) => button.addEventListener('click', async () => {
+        try {
+          await api(`/api/students/${button.dataset.student}/bkt/skills/${encodeURIComponent(button.dataset.skill)}`, {method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:button.dataset.skillAction})});
+          await load();
+        } catch (error) { $('message').textContent = `知识点操作失败：${error.message}`; }
+      }));
+      document.querySelectorAll('[data-search-toggle]').forEach((button) => button.addEventListener('click', () => {
+        const panel = document.querySelector(`[data-search-panel="${button.dataset.searchToggle}"]`); panel.classList.toggle('hidden');
+        panel.querySelector('input').focus();
+      }));
+      document.querySelectorAll('[data-node-search]').forEach((input) => input.addEventListener('input', debounce(() => searchConcepts(Number(input.dataset.nodeSearch), input.value), 250)));
+      document.querySelectorAll('[data-teacher-words]').forEach((input) => input.addEventListener('input', () => {
+        const studentId = Number(input.dataset.teacherWords);
+        state.inputTexts[studentId] = input.value;
+        const lastText = input.dataset.identifiedText || '';
+        if (input.value.trim() !== lastText && state.identified[studentId]) {
+          delete state.identified[studentId];
+          delete state.identifiedTexts[studentId];
+          input.dataset.identifiedText = '';
+        }
+      }));
+      document.querySelectorAll('[data-page]').forEach((button) => button.addEventListener('click', () => { state.page += Number(button.dataset.page); load(); }));
+    }
+    function debounce(fn, delay) { let timer; return (...args) => { clearTimeout(timer); timer = setTimeout(() => fn(...args), delay); }; }
+    async function searchConcepts(studentId, term) {
+      const target = document.querySelector(`[data-node-results="${studentId}"]`);
+      if (!term.trim()) { target.innerHTML = ''; return; }
+      try {
+        const result = await api(`/api/bkt/k12-nodes?student_id=${studentId}&q=${encodeURIComponent(term)}&limit=40`);
+        target.innerHTML = (result.items || []).map((item) => `<button data-add-node="${esc(item.id)}" data-student="${studentId}" class="flex w-full flex-wrap items-center justify-between rounded-lg bg-white p-2 text-left text-xs ${item.blocked ? 'text-red-700 ring-1 ring-red-300' : ''}"><span>${esc(item.name)} · ${esc(item.grade || '年级待标')}</span><span>${esc(item.shanghai_grade || '上海映射待核')} ${item.above_student_grade ? (item.bkt_chapter_ceiling ? '· 高于 BKT 出题上限' : '· 高于学生年级') : ''} ${!item.mapping_verified ? '· 无法核验' : ''}</span></button>`).join('') || '<p class="p-2 text-xs text-slate-500">没有匹配的 Concept</p>';
+        target.querySelectorAll('[data-add-node]').forEach((button) => button.addEventListener('click', () => {
+          const meta = result.items.find((item) => item.id === button.dataset.addNode);
+          const local = studentState(studentId);
+          const unresolved = local.unresolved.shift();
+          local.items.push({...meta, source_text:unresolved?.source_text || '手动选择', reason:'教师手动选择', confidence:1, status:meta.blocked ? 'blocked' : 'candidate'});
+          const teacherInput = document.querySelector(`[data-teacher-words="${studentId}"]`);
+          if (teacherInput?.value.trim()) {
+            state.inputTexts[studentId] = teacherInput.value;
+            state.identifiedTexts[studentId] = teacherInput.value.trim();
+          }
+          render();
+        }));
+      } catch (error) { target.innerHTML = `<p class="p-2 text-xs text-red-700">${esc(error.message)}</p>`; }
+    }
+    async function load() {
+      $('message').textContent = '正在读取学生与 BKT 状态…';
+      try { state.data = await api(`/api/bkt/overview?page=${state.page}&page_size=${state.pageSize}`); state.rows = state.data.students; render(); $('message').textContent = `共 ${state.data.total} 名学生。学生行默认折叠。`; }
+      catch (error) { $('message').textContent = `加载失败：${error.message}`; }
+    }
+    $('identify').addEventListener('click', async () => {
+      const students = Array.from(document.querySelectorAll('[data-teacher-words]')).map((input) => ({student_id:Number(input.dataset.teacherWords), text:input.value.trim()})).filter((item) => item.text);
+      if (!students.length) { $('message').textContent = '请先填写至少一名学生的口语描述；留空学生会沿用原有 BKT 指定。'; return; }
+      students.forEach((item) => { delete state.identified[item.student_id]; });
+      $('identify').disabled = true; $('message').textContent = 'AI 正在逐项识别 K12 Concept…';
+      try {
+        const result = await api('/api/bkt/recognize-k12', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({students})});
+        (result.students || []).forEach((row) => { state.identified[row.student_id] = {items:row.items || [], unresolved:row.unresolved || []}; });
+        students.forEach((item) => { state.inputTexts[item.student_id] = item.text; state.identifiedTexts[item.student_id] = item.text; });
+        render();
+        const unresolved = (result.students || []).reduce((sum,row) => sum + (row.unresolved || []).length,0);
+        const blocked = (result.students || []).flatMap((row) => row.items || []).filter((item) => item.blocked).length;
+        $('message').textContent = `识别完成：${unresolved} 个待手动定位，${blocked} 个年级或上海大纲校验未通过的红色候选。请逐项处理后开始预演。`;
+      } catch (error) { $('message').textContent = `识别失败：${error.message}。可在每名学生行中手动搜索 Concept。`; }
+      finally { $('identify').disabled = false; }
+    });
+    $('startPreview').addEventListener('click', async () => {
+      const byId = new Map((state.data?.students || []).map((student) => [student.student_id, student]));
+      const decisions = [];
+      const hasUnresolved = Object.values(state.identified).some((row) => row.unresolved.length > 0);
+      if (hasUnresolved) { $('message').textContent = '仍有未识别片段。请为每段补充手动 Concept，或删除不需要的片段后再开始预演。'; return; }
+      for (const student of state.data?.students || []) {
+        const local = studentState(student.student_id);
+        const input = document.querySelector(`[data-teacher-words="${student.student_id}"]`);
+        const text = input?.value.trim() || '';
+        if (text && (local.unresolved.length || state.identifiedTexts[student.student_id] !== text)) {
+          $('message').textContent = `${student.name} 仍有口语片段未对应到 Concept；请手动选择或删除未采用片段。`;
+          return;
+        }
+        if (local.items.some((item) => item.blocked)) { $('message').textContent = `${student.name} 还有红色候选；必须删除或换成可核验的 Concept。`; return; }
+        if (local.items.length) decisions.push({student_id:student.student_id, concept_ids:Array.from(new Set(local.items.map((item) => item.id)))});
+      }
+      if (!window.confirm(`开始为 ${state.data.target_job_date} 生成全体学生的 BKT 题包吗？已有教师指定点会继续有效，未填写学生按原 BKT 规则出题。`)) return;
+      $('startPreview').disabled = true; $('message').textContent = '已接管本日期的自动预演，正在拉取作答并生成题包…';
+      try {
+        const requestId = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
+        localStorage.removeItem(`bkt-review-cache:${state.data.target_job_date}`);
+        const result = await api('/api/bkt/automation/manual-preview', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({job_date:state.data.target_job_date, request_id:requestId, decisions})});
+        $('message').textContent = `预演状态：${result.status} / ${result.stage}。${result.error || ''}`;
+        if (result.stage === 'preview_ready') location.href = `/bkt-review?job_date=${encodeURIComponent(result.job_date)}`;
+        else await load();
+      } catch (error) { $('message').textContent = `预演启动失败：${error.message}。手动启动已记录，今晚自动任务不会接管；修复后请点击失败学生重试。`; }
+      finally { $('startPreview').disabled = false; }
+    });
+    $('refresh').addEventListener('click', load);
+    $('openReview').addEventListener('click', () => { const date = state.data?.recoverable_review?.job_date || state.data?.automation?.job_date; if (date) location.href = `/bkt-review?job_date=${encodeURIComponent(date)}`; });
+    load();
+  })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<link rel="stylesheet" href="/static/css/local-base.css">
+<script src="/static/js/local-math.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>线下诊断卷 · 16 套 | 模块七</title>
+<style>
+  :root { --line:#d9dde7; --muted:#667085; --brand:#7c3aed; --bg:#f8f6ff; --ink:#1f2937; --soft:#f3edff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:"Microsoft YaHei","Noto Sans SC",system-ui,sans-serif; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:14px 22px; background:#fff; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  header h1 { margin:0; font-size:17px; }
+  header nav a { color:var(--brand); text-decoration:none; font-size:13px; margin-left:14px; }
+  .wrap { max-width:1180px; margin:0 auto; padding:16px 18px 32px; }
+  .intro { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin-bottom:14px; }
+  .intro h2 { margin:0 0 6px; font-size:15px; }
+  .intro p { margin:4px 0; font-size:13px; line-height:1.75; color:#475467; }
+  .intro b { color:var(--brand); }
+  .toolbar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:12px 0 18px; }
+  .toolbar label { font-size:13px; color:var(--muted); }
+  select, button { font:inherit; min-height:34px; padding:5px 11px; border:1px solid var(--line); border-radius:9px; background:#fff; }
+  button.primary { background:var(--brand); border-color:var(--brand); color:#fff; cursor:pointer; }
+  button.primary:disabled { opacity:.5; cursor:not-allowed; }
+  button.ghost { color:var(--brand); border-color:#ddd6fe; background:#faf5ff; cursor:pointer; }
+  .muted { color:var(--muted); font-size:12px; }
+  .grade-title { margin:20px 0 9px; font-size:15px; display:flex; align-items:center; gap:8px; }
+  .grade-title span { font-size:12px; color:var(--muted); font-weight:400; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); gap:12px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:13px 14px; display:flex; flex-direction:column; gap:8px; }
+  .card h3 { margin:0; font-size:14px; line-height:1.45; }
+  .card .chapters { font-size:12px; color:var(--muted); line-height:1.7; }
+  .tag { display:inline-flex; align-items:center; gap:4px; padding:1px 8px; border-radius:999px; font-size:11px; background:var(--soft); color:#5b21b6; margin-right:4px; }
+  .tag.basic { background:#ecfdf3; color:#067647; }
+  .tag.advanced { background:#fff7ed; color:#b54708; }
+  .stats { display:flex; flex-wrap:wrap; gap:4px 10px; font-size:12px; color:#475467; }
+  .actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:auto; padding-top:4px; }
+  .actions a, .actions button { font-size:12px; min-height:30px; padding:3px 9px; border-radius:8px; border:1px solid var(--line); color:var(--brand); text-decoration:none; background:#fff; display:inline-flex; align-items:center; }
+  .actions a:hover { background:#faf5ff; }
+  .actions .assign { background:var(--brand); color:#fff; border-color:var(--brand); }
+  .toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); background:#111827; color:#fff; padding:9px 14px; border-radius:9px; font-size:13px; opacity:0; pointer-events:none; transition:opacity .18s; z-index:50; max-width:calc(100vw - 40px); }
+  .toast.show { opacity:.94; }
+  .toast.err { background:#b42318; }
+  .empty { background:#fff; border:1px dashed var(--line); border-radius:12px; padding:28px; text-align:center; color:var(--muted); }
+  @media (max-width:640px) {
+    .grid { grid-template-columns:1fr; }
+    header { padding:12px 14px; }
+    .wrap { padding:12px 12px 28px; }
+    .actions a, .actions button { flex:1 1 30%; justify-content:center; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>模块七 · 线下诊断卷（16 套）</h1>
+  <nav>
+    <a href="/written-homework">作业批改</a>
+    <a href="/game-admin">模块五</a>
+    <a href="/">返回题库</a>
+  </nav>
+</header>
+<main class="wrap">
+  <section class="intro">
+    <h2>纸质卷 + 答题卡，扫描回来还能逐题批改</h2>
+    <p>每套卷子固定三层：<b>试卷</b>（只有题目）、<b>答题卡</b>（每题一个带题号的框）、<b>答案与解析</b>。把试卷和答题卡打印给学生，学生把答案写进答题卡对应题号的框里。</p>
+    <p>收回来以后按答题卡的页序扫描/拍照，上传到这份作业里；系统会按题号把每个作答框切出来，老师在「作业批改」里逐题判对错。判完点「生成学情诊断报告」，仍然出原来的学情诊断。</p>
+    <p class="muted">当前范围：六上 / 七上 / 八上 / 九上，各一份期中卷、一份期末卷，每份分基础版和提高版，共 16 套、每套 25 题（选择 10 + 填空 6 + 解答 9，建议 90 分钟）。</p>
+  </section>
+
+  <div class="toolbar">
+    <label for="studentSelect">发给学生：</label>
+    <select id="studentSelect"><option value="">正在读取学生…</option></select>
+    <button type="button" class="ghost" id="reloadBtn">刷新</button>
+    <span class="muted" id="statusText">先选学生，再点某套卷子的「生成给该学生」。</span>
+  </div>
+
+  <div id="content"><div class="empty">正在读取 16 套线下卷…</div></div>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const token = window.__localToken || decodeURIComponent((document.cookie.match(/(?:^|;\s*)local_token=([^;]+)/) || [])[1] || '') || localStorage.getItem('local_token') || '';
+  const headers = () => token ? {'X-Local-Token': token} : {};
+  const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  let specs = [];
+  let students = [];
+  let toastTimer = null;
+
+  function toast(message, error) {
+    const node = $('toast');
+    node.textContent = message || '';
+    node.classList.toggle('err', Boolean(error));
+    node.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => node.classList.remove('show'), 3200);
+  }
+
+  async function api(url, options) {
+    const response = await fetch(url, {cache: 'no-store', ...(options || {}), headers: {...headers(), ...((options || {}).headers || {})}});
+    const data = (response.headers.get('content-type') || '').includes('json') ? await response.json() : null;
+    if (!response.ok) throw new Error((data && data.detail) || '请求失败');
+    return data;
+  }
+
+  function activeStudentId() {
+    return Number($('studentSelect').value || 0);
+  }
+
+  function statText(spec) {
+    const stats = spec.stats || {};
+    const levels = stats.by_level || {};
+    const parts = [];
+    if (stats.total) parts.push(`共 ${stats.total} 题`);
+    if (levels['容易']) parts.push(`容易 ${levels['容易']}`);
+    if (levels['较易']) parts.push(`较易 ${levels['较易']}`);
+    if (levels['中等']) parts.push(`中等 ${levels['中等']}`);
+    if (levels['较难']) parts.push(`较难 ${levels['较难']}`);
+    if (levels['困难']) parts.push(`困难 ${levels['困难']}`);
+    return parts.join(' · ');
+  }
+
+  function render() {
+    const root = $('content');
+    if (!specs.length) {
+      root.innerHTML = '<div class="empty">还没有生成线下卷目录。请让管理员运行 scripts/build_offline_paper_specs.py 生成 16 套固定题单。</div>';
+      return;
+    }
+    const groups = new Map();
+    specs.forEach((spec) => {
+      const key = spec.grade + spec.term;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(spec);
+    });
+    const order = ['六年级上册','七年级上册','八年级上册','九年级上册'];
+    const keys = Array.from(groups.keys()).sort((a, b) => order.indexOf(a) - order.indexOf(b));
+    root.innerHTML = keys.map((key) => {
+      const list = groups.get(key).slice().sort((a, b) => (a.exam === b.exam ? (a.tier_key === 'basic' ? -1 : 1) : (a.exam === '期中' ? -1 : 1)));
+      return `<h2 class="grade-title">${esc(key)} <span>期中 / 期末 × 基础 / 提高</span></h2>
+        <div class="grid">${list.map(cardHtml).join('')}</div>`;
+    }).join('');
+  }
+
+  function cardHtml(spec) {
+    const ready = Number(spec.question_count || 0) > 0;
+    const base = `/api/written/offline-papers/${encodeURIComponent(spec.key)}/sheet.pdf`;
+    const chapters = (spec.chapters || []).map((name) => name.replace(/^第[0-9]+章\s*/, '')).join('、');
+    return `<article class="card">
+      <h3>${esc(spec.title)}</h3>
+      <div><span class="tag ${spec.tier_key === 'basic' ? 'basic' : 'advanced'}">${esc(spec.tier)}</span><span class="tag">${esc(spec.exam)}</span><span class="tag">${Number(spec.minutes || 90)} 分钟</span></div>
+      <div class="chapters">范围：${esc(chapters)}</div>
+      <div class="stats">${esc(statText(spec) || '目录暂无题量')}</div>
+      <div class="actions">
+        <a href="${base}?kind=worksheet" target="_blank" rel="noopener" ${ready ? '' : 'aria-disabled="true"'}>下载试卷</a>
+        <a href="${base}?kind=answer_card" target="_blank" rel="noopener" ${ready ? '' : 'aria-disabled="true"'}>下载答题卡</a>
+        <a href="${base}?kind=answer_key" target="_blank" rel="noopener" ${ready ? '' : 'aria-disabled="true"'}>下载答案</a>
+        <button type="button" class="assign" data-assign="${esc(spec.key)}" ${ready ? '' : 'disabled'}>生成给该学生</button>
+      </div>
+    </article>`;
+  }
+
+  async function loadStudents() {
+    try {
+      const data = await api('/api/written/students');
+      students = data.items || [];
+      $('studentSelect').innerHTML = '<option value="">请选择学生…</option>' + students.map((item) =>
+        `<option value="${Number(item.id)}">${esc(item.name)}${item.grade ? ' · ' + esc(item.grade) : ''}</option>`
+      ).join('');
+    } catch (error) {
+      $('studentSelect').innerHTML = '<option value="">学生读取失败</option>';
+      toast(error.message, true);
+    }
+  }
+
+  async function loadSpecs() {
+    try {
+      const data = await api('/api/written/offline-papers');
+      specs = data.items || [];
+      render();
+    } catch (error) {
+      $('content').innerHTML = `<div class="empty">读取失败：${esc(error.message)}</div>`;
+    }
+  }
+
+  async function assign(specKey, button) {
+    const studentId = activeStudentId();
+    if (!studentId) {
+      toast('请先在上方选择学生', true);
+      $('studentSelect').focus();
+      return;
+    }
+    const spec = specs.find((item) => item.key === specKey);
+    const student = students.find((item) => Number(item.id) === studentId);
+    if (!spec || !student) return;
+    button.disabled = true;
+    button.textContent = '正在生成…';
+    try {
+      const detail = await api(`/api/written/offline-papers/${encodeURIComponent(specKey)}/assign`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({student_id: studentId}),
+      });
+      toast(`已生成 ${student.name} 的「${spec.title}」`);
+      window.location.href = `/written-homework?id=${Number(detail.id)}`;
+    } catch (error) {
+      toast(error.message, true);
+      button.disabled = false;
+      button.textContent = '生成给该学生';
+    }
+  }
+
+  $('content').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-assign]');
+    if (button) assign(button.dataset.assign, button);
+  });
+  $('reloadBtn').addEventListener('click', () => { loadStudents(); loadSpecs(); });
+  $('studentSelect').addEventListener('change', () => {
+    const student = students.find((item) => Number(item.id) === activeStudentId());
+    $('statusText').textContent = student ? `已选：${student.name}${student.grade ? ' · ' + student.grade : ''}` : '先选学生，再点某套卷子的「生成给该学生」。';
+  });
+
+  loadStudents();
+  loadSpecs();
+})();
+</script>
+</body>
+</html>

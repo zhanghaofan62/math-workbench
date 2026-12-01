@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<link rel="stylesheet" href="/static/css/local-base.css">
+<script src="/static/js/local-math.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>档位录题 · 知识点 × 难度</title>
+<link rel="icon" type="image/svg+xml" href="/static/workbench-symbol.svg">
+
+
+
+<script src="/static/lib/katex/katex.min.js"></script>
+<script src="/static/js/katex-math-guard.js"></script>
+
+<style>
+  :root { --brand: #8B5CF6; --brand-deep: #6D28D9; --brand-light: #EDE9FE; }
+  body { background: #F8F6FF; font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+  .brand-bg { background: var(--brand); }
+  .brand-text { color: var(--brand); }
+  .editor { min-height: 300px; outline: none; line-height: 1.9; white-space: pre-wrap; }
+  .editor:empty::before { content: attr(data-placeholder); color: #94A3B8; }
+  .editor img { max-width: 100%; border: 1px solid #E2E8F0; border-radius: 6px; margin: 6px 0; }
+  .card { transition: box-shadow .15s, transform .15s; }
+  .card:hover { box-shadow: 0 6px 18px rgba(139,92,246,.12); }
+  .katex-display { margin: .35em 0; }
+  .stem img, .answer img { max-width: 100%; border-radius: 6px; margin: 4px 0; }
+  .level-chip { background: var(--brand-light); color: #5B21B6; }
+</style>
+</head>
+<body class="min-h-screen text-slate-800">
+
+<header class="brand-bg text-white">
+  <div class="max-w-6xl mx-auto px-6 py-3 flex items-center justify-between gap-4">
+    <div class="flex items-center gap-3 min-w-0">
+      <i class="fas fa-pen-to-square text-lg"></i>
+      <div class="min-w-0">
+        <h1 class="text-base font-semibold tracking-wide">档位录题</h1>
+        <p id="slotPath" class="text-xs text-violet-100 truncate">正在读取知识点…</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-2 text-sm shrink-0">
+      <span id="slotLevel" class="px-3 py-1.5 rounded-md bg-white/20 text-xs font-semibold">—</span>
+      <span id="slotCount" class="px-3 py-1.5 rounded-md bg-white/10 text-xs">已有 0 题</span>
+      <a href="/handout-library" class="px-3 py-1.5 rounded-md bg-white/10 hover:bg-white/25 text-xs">← 讲义库</a>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-6xl mx-auto px-6 py-5 space-y-4">
+
+  <section id="stepEdit" class="bg-white rounded-xl shadow-sm overflow-hidden">
+    <div class="px-4 py-2.5 border-b border-slate-100 flex items-center justify-between gap-3 flex-wrap">
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <button type="button" data-cmd="bold" class="tool-btn" title="加粗"><i class="fas fa-bold"></i></button>
+        <button type="button" data-cmd="italic" class="tool-btn" title="斜体"><i class="fas fa-italic"></i></button>
+        <button type="button" data-cmd="insertUnorderedList" class="tool-btn" title="列表"><i class="fas fa-list-ul"></i></button>
+        <span class="w-px h-5 bg-slate-200 mx-1"></span>
+        <button type="button" id="btnFormula" class="tool-btn" title="插入公式"><i class="fas fa-square-root-variable"></i></button>
+        <button type="button" id="btnImage" class="tool-btn" title="插入图片"><i class="fas fa-image"></i></button>
+        <button type="button" id="btnClear" class="tool-btn" title="清空"><i class="fas fa-eraser"></i></button>
+        <input type="file" id="fileImage" accept="image/*" class="hidden" multiple>
+      </div>
+      <span class="text-xs text-slate-400">直接从 Word / 网页粘贴，图片会自动上传</span>
+    </div>
+    <div class="px-5 py-4">
+      <div id="editor" class="editor text-[15px] text-slate-800" contenteditable="true"
+        data-placeholder="把带答案的题目整段粘贴到这里（题干、选项、答案、解析都放进来）…"></div>
+    </div>
+    <div class="px-5 py-3 border-t border-slate-100 flex items-center gap-3 flex-wrap">
+      <label class="flex items-center gap-2 text-xs text-slate-500">
+        来源
+        <input id="sourceInput" type="text" placeholder="如：高效培优 七上 11.3"
+          class="w-56 px-2 py-1.5 rounded-md border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-violet-200">
+      </label>
+      <span id="editorInfo" class="text-xs text-slate-400"></span>
+      <div class="flex-1"></div>
+      <button id="btnRecognize" class="px-4 py-2 rounded-lg text-white text-sm brand-bg hover:opacity-90 disabled:opacity-50">
+        <i class="fas fa-wand-magic-sparkles mr-1"></i>识别并预览
+      </button>
+    </div>
+  </section>
+
+  <section id="stepProgress" class="hidden bg-white rounded-xl shadow-sm px-5 py-4">
+    <div class="flex items-center gap-3">
+      <i class="fas fa-circle-notch fa-spin brand-text"></i>
+      <span id="progressText" class="text-sm text-slate-600">正在识别…</span>
+    </div>
+    <div class="mt-3 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+      <div id="progressBar" class="h-full brand-bg" style="width:8%"></div>
+    </div>
+  </section>
+
+  <section id="stepConfirm" class="hidden space-y-3">
+    <div class="flex items-center justify-between gap-3 flex-wrap">
+      <div>
+        <h2 class="text-base font-semibold">识别结果确认</h2>
+        <p id="confirmSummary" class="text-xs text-slate-500">逐题核对格式，确认无误后入库</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btnBackEdit" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-600 hover:bg-slate-50">返回继续粘贴</button>
+        <button id="btnCommit" class="px-4 py-2 rounded-lg text-white text-sm brand-bg hover:opacity-90">
+          <i class="fas fa-database mr-1"></i>全部入库
+        </button>
+      </div>
+    </div>
+    <div id="cards" class="space-y-3"></div>
+  </section>
+
+  <p id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 px-4 py-2 rounded-lg bg-slate-900 text-white text-sm shadow-lg z-50"></p>
+</main>
+
+<script>
+const LEVEL_NAMES = { level_1: '容易', level_2: '较易', level_3: '中等', level_4: '较难', level_5: '难' };
+const TYPE_NAMES = { single_choice: '单选', multi_choice: '多选', fill_in_blank: '填空', detailed_answer: '解答' };
+const params = new URLSearchParams(location.search);
+const CONCEPT_ID = params.get('concept') || '';
+const LEVEL = params.get('level') || '';
+let SLOT = null;
+let ITEMS = [];
+let pollTimer = null;
+
+function esc(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function toast(message, isError) {
+  const box = document.getElementById('toast');
+  box.textContent = message;
+  box.className = 'fixed bottom-6 left-1/2 -translate-x-1/2 px-4 py-2 rounded-lg text-white text-sm shadow-lg z-50 ' +
+    (isError ? 'bg-rose-600' : 'bg-slate-900');
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(() => box.classList.add('hidden'), 3200);
+}
+
+async function api(path, options) {
+  const opts = Object.assign({}, options || {});
+  opts.headers = Object.assign({ 'X-Local-Token': window.__localToken || '' }, opts.headers || {});
+  const response = await fetch(path, opts);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.detail || data.message || ('请求失败 ' + response.status));
+  return data;
+}
+
+function renderMath(root) {
+  if (!window.renderWorkbenchMath) return;
+  try {
+    renderWorkbenchMath(root, {
+      delimiters: [
+        { left: '$$', right: '$$', display: true },
+        { left: '\\[', right: '\\]', display: true },
+        { left: '$', right: '$', display: false },
+        { left: '\\(', right: '\\)', display: false },
+      ],
+      throwOnError: false,
+      ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'],
+    });
+  } catch (error) { /* 渲染失败不影响文本 */ }
+}
+
+/* ---------------- 编辑器 ---------------- */
+
+const editor = document.getElementById('editor');
+
+async function uploadImage(file) {
+  const form = new FormData();
+  form.append('file', file);
+  const data = await api('/api/upload', { method: 'POST', body: form });
+  return data.file_path;
+}
+
+async function insertImageFiles(files) {
+  for (const file of files) {
+    if (!file || !file.type || file.type.indexOf('image/') !== 0) continue;
+    try {
+      const url = await uploadImage(file);
+      document.execCommand('insertText', false, '![](' + url + ')\n');
+      toast('已插入图片');
+    } catch (error) {
+      toast('图片上传失败：' + error.message, true);
+    }
+  }
+}
+
+editor.addEventListener('paste', async (event) => {
+  const data = event.clipboardData;
+  if (!data) return;
+  const files = Array.from(data.files || []).filter(file => file.type.indexOf('image/') === 0);
+  event.preventDefault();
+  if (files.length) {
+    await insertImageFiles(files);
+    const text = data.getData('text/plain');
+    if (text) document.execCommand('insertText', false, text + '\n');
+    return;
+  }
+  const text = data.getData('text/plain') || '';
+  document.execCommand('insertText', false, text);
+  updateEditorInfo();
+});
+
+editor.addEventListener('input', updateEditorInfo);
+
+function updateEditorInfo() {
+  const text = editor.innerText || '';
+  document.getElementById('editorInfo').textContent = text.trim() ? text.trim().length + ' 字' : '';
+}
+
+document.querySelectorAll('[data-cmd]').forEach(button => {
+  button.addEventListener('click', () => {
+    document.execCommand(button.dataset.cmd, false, null);
+    editor.focus();
+  });
+});
+
+document.getElementById('btnFormula').addEventListener('click', () => {
+  const value = prompt('输入 LaTeX 公式（不含 $ 符号）', 'x^{2}+1');
+  if (!value) return;
+  document.execCommand('insertText', false, '$' + value + '$');
+  editor.focus();
+});
+
+document.getElementById('btnImage').addEventListener('click', () => document.getElementById('fileImage').click());
+document.getElementById('fileImage').addEventListener('change', async (event) => {
+  await insertImageFiles(Array.from(event.target.files || []));
+  event.target.value = '';
+});
+
+document.getElementById('btnClear').addEventListener('click', () => {
+  if (!editor.innerText.trim()) return;
+  if (!confirm('清空编辑器里的全部内容？')) return;
+  editor.innerHTML = '';
+  updateEditorInfo();
+});
+
+/* ---------------- 格子信息 ---------------- */
+
+async function loadSlot() {
+  if (!CONCEPT_ID || !LEVEL) {
+    toast('缺少知识点或档位参数', true);
+    return;
+  }
+  try {
+    SLOT = await api('/api/handout/slot/slot?concept_id=' + encodeURIComponent(CONCEPT_ID) + '&level=' + encodeURIComponent(LEVEL));
+    document.getElementById('slotPath').textContent = SLOT.path_text || SLOT.title;
+    document.getElementById('slotLevel').textContent = SLOT.level_name + ' · ' + SLOT.level;
+    document.getElementById('slotLevel').classList.add('level-chip');
+    document.getElementById('slotLevel').classList.remove('bg-white/20');
+    document.getElementById('slotCount').textContent = '已有 ' + (SLOT.question_count || 0) + ' 题';
+    document.title = SLOT.title + ' · ' + SLOT.level_name + ' · 档位录题';
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+/* ---------------- 识别 ---------------- */
+
+document.getElementById('btnRecognize').addEventListener('click', async () => {
+  const text = (editor.innerText || '').trim();
+  if (!text) { toast('先粘贴题目内容', true); return; }
+  const button = document.getElementById('btnRecognize');
+  button.disabled = true;
+  try {
+    const payload = {
+      concept_id: CONCEPT_ID,
+      level: LEVEL,
+      text: text,
+      title: SLOT ? SLOT.title : '',
+      source: document.getElementById('sourceInput').value.trim(),
+    };
+    const data = await api('/api/handout/slot/recognize', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    showProgress('正在拆题…', 10);
+    pollTask(data.task_id);
+  } catch (error) {
+    button.disabled = false;
+    toast(error.message, true);
+  }
+});
+
+function showProgress(text, percent) {
+  document.getElementById('stepProgress').classList.remove('hidden');
+  document.getElementById('progressText').textContent = text;
+  document.getElementById('progressBar').style.width = Math.max(6, Math.min(100, percent)) + '%';
+}
+
+function hideProgress() {
+  document.getElementById('stepProgress').classList.add('hidden');
+}
+
+function pollTask(taskId) {
+  clearInterval(pollTimer);
+  let ticks = 0;
+  pollTimer = setInterval(async () => {
+    ticks += 1;
+    try {
+      const state = await api('/api/handout/slot/tasks/' + taskId);
+      showProgress(state.stage || '处理中…', Math.min(90, 10 + ticks * 4));
+      if (state.status === 'completed') {
+        clearInterval(pollTimer);
+        document.getElementById('btnRecognize').disabled = false;
+        hideProgress();
+        ITEMS = (state.items || []).map(item => Object.assign({ _checked: true }, item));
+        renderCards();
+      } else if (state.status === 'error') {
+        clearInterval(pollTimer);
+        document.getElementById('btnRecognize').disabled = false;
+        hideProgress();
+        toast(state.error || '识别失败', true);
+      } else if (state.status === 'cancelled') {
+        clearInterval(pollTimer);
+        document.getElementById('btnRecognize').disabled = false;
+        hideProgress();
+      }
+    } catch (error) {
+      clearInterval(pollTimer);
+      document.getElementById('btnRecognize').disabled = false;
+      hideProgress();
+      toast(error.message, true);
+    }
+  }, 900);
+}
+
+/* ---------------- 确认页 ---------------- */
+
+function renderCards() {
+  const container = document.getElementById('cards');
+  if (!ITEMS.length) {
+    container.innerHTML = '<div class="bg-white rounded-xl shadow-sm p-8 text-center text-slate-400 text-sm">' +
+      '没有识别到题目。检查粘贴内容是否包含题号，或换一段再试。</div>';
+    document.getElementById('stepConfirm').classList.remove('hidden');
+    document.getElementById('confirmSummary').textContent = '0 题';
+    return;
+  }
+  container.innerHTML = ITEMS.map((item, index) => cardHTML(item, index)).join('');
+  document.getElementById('stepConfirm').classList.remove('hidden');
+  document.getElementById('confirmSummary').textContent =
+    '共 ' + ITEMS.length + ' 题 · 全部归入「' + (SLOT ? SLOT.title : '') + ' · ' + LEVEL_NAMES[LEVEL] + '」';
+  container.querySelectorAll('[data-math]').forEach(node => renderMath(node));
+  bindCardEvents();
+  document.getElementById('stepConfirm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function cardHTML(item, index) {
+  const typeName = TYPE_NAMES[item.question_type] || item.question_type || '题目';
+  const answer = item.answer_markdown || '';
+  return '<article class="card bg-white rounded-xl shadow-sm border border-slate-100" data-index="' + index + '">' +
+    '<div class="px-4 py-2.5 border-b border-slate-100 flex items-center gap-2 flex-wrap">' +
+      '<label class="flex items-center gap-2 text-xs text-slate-500">' +
+        '<input type="checkbox" class="accent-purple-600" data-act="check"' + (item._checked ? ' checked' : '') + '>' +
+        '<span class="font-semibold text-slate-700">第 ' + (index + 1) + ' 题</span>' +
+      '</label>' +
+      '<span class="px-2 py-0.5 rounded text-[11px] level-chip">' + (LEVEL_NAMES[LEVEL] || LEVEL) + '</span>' +
+      '<span class="px-2 py-0.5 rounded text-[11px] bg-slate-100 text-slate-600">' + esc(typeName) + '</span>' +
+      '<div class="flex-1"></div>' +
+      '<button class="text-xs text-violet-600 hover:underline" data-act="edit">编辑</button>' +
+      '<button class="text-xs text-rose-500 hover:underline" data-act="remove">删除</button>' +
+    '</div>' +
+    '<div class="px-4 py-3 space-y-2">' +
+      '<div class="stem text-[15px] leading-8 text-slate-800" data-math>' + esc(item.content).replace(/\n/g, '<br>') + '</div>' +
+      (answer
+        ? '<details class="text-sm"><summary class="text-xs text-slate-500 cursor-pointer select-none">答案与解析</summary>' +
+          '<div class="answer mt-2 text-slate-600 leading-7 pl-3 border-l-2 border-violet-100" data-math>' +
+          esc(answer).replace(/\n/g, '<br>') + '</div></details>'
+        : '<p class="text-xs text-amber-600">这道题没有识别到答案，建议回到编辑器确认答案是否粘贴进来。</p>') +
+      '<div class="edit-box hidden"><textarea class="w-full h-48 px-3 py-2 rounded-lg border border-slate-200 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-violet-200"></textarea>' +
+        '<div class="flex gap-2 mt-2"><button class="text-xs px-3 py-1.5 rounded-md text-white brand-bg" data-act="save">保存修改</button>' +
+        '<button class="text-xs px-3 py-1.5 rounded-md border border-slate-200" data-act="cancel">取消</button></div></div>' +
+    '</div></article>';
+}
+
+function bindCardEvents() {
+  document.querySelectorAll('#cards article').forEach(card => {
+    const index = Number(card.dataset.index);
+    const item = ITEMS[index];
+    card.querySelector('[data-act="check"]').addEventListener('change', event => {
+      item._checked = event.target.checked;
+    });
+    card.querySelector('[data-act="remove"]').addEventListener('click', () => {
+      ITEMS.splice(index, 1);
+      renderCards();
+    });
+    const box = card.querySelector('.edit-box');
+    const textarea = box.querySelector('textarea');
+    card.querySelector('[data-act="edit"]').addEventListener('click', () => {
+      textarea.value = item.content + (item.answer_markdown ? '\n\n' + item.answer_markdown : '');
+      box.classList.remove('hidden');
+      card.querySelector('.stem').classList.add('hidden');
+    });
+    card.querySelector('[data-act="cancel"]').addEventListener('click', () => {
+      box.classList.add('hidden');
+      card.querySelector('.stem').classList.remove('hidden');
+    });
+    card.querySelector('[data-act="save"]').addEventListener('click', () => {
+      const raw = textarea.value;
+      const split = raw.indexOf('\n\n');
+      if (split > 0) {
+        item.content = raw.slice(0, split).trim();
+        item.answer_markdown = raw.slice(split + 2).trim();
+      } else {
+        item.content = raw.trim();
+      }
+      renderCards();
+      toast('已更新第 ' + (index + 1) + ' 题');
+    });
+    card.querySelector('.stem').classList.remove('hidden');
+  });
+}
+
+document.getElementById('btnBackEdit').addEventListener('click', () => {
+  document.getElementById('stepConfirm').classList.add('hidden');
+  editor.focus();
+});
+
+document.getElementById('btnCommit').addEventListener('click', async () => {
+  const chosen = ITEMS.filter(item => item._checked);
+  if (!chosen.length) { toast('没有勾选任何题目', true); return; }
+  const button = document.getElementById('btnCommit');
+  button.disabled = true;
+  button.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-1"></i>入库中…';
+  try {
+    const data = await api('/api/handout/slot/commit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        concept_id: CONCEPT_ID,
+        level: LEVEL,
+        items: chosen,
+        source: document.getElementById('sourceInput').value.trim(),
+      }),
+    });
+    const created = (data.created || []).length;
+    const duplicates = (data.duplicates || []).length;
+    const failed = (data.failed || []).length;
+    toast('入库完成：新增 ' + created + ' 题' + (duplicates ? '，重复 ' + duplicates + ' 题' : '') + (failed ? '，失败 ' + failed : ''), failed > 0);
+    ITEMS = [];
+    document.getElementById('cards').innerHTML = '';
+    document.getElementById('stepConfirm').classList.add('hidden');
+    editor.innerHTML = '';
+    updateEditorInfo();
+    await loadSlot();
+  } catch (error) {
+    toast(error.message, true);
+  } finally {
+    button.disabled = false;
+    button.innerHTML = '<i class="fas fa-database mr-1"></i>全部入库';
+  }
+});
+
+loadSlot();
+editor.focus();
+</script>
+</body>
+</html>

@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<link rel="stylesheet" href="/static/css/local-base.css">
+<script src="/static/js/local-math.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BKT 预演审核</title>
+  
+  <link rel="stylesheet" href="/static/css/app.css">
+  
+  <script src="/static/lib/katex/katex.min.js"></script>
+  <script src="/static/js/katex-math-guard.js"></script>
+  
+  <style>
+    html { height: auto; min-height: 100%; overflow-x: hidden; overflow-y: auto; scroll-behavior: auto; }
+    body { height: auto; min-height: 100vh; overflow-x: hidden; overflow-y: auto; }
+    body { background: #f8f6ff; color: #374151; }
+    .shell { max-width: 1180px; margin: 0 auto; }
+    .card { background: rgba(255,255,255,.94); border: 1px solid #e7e2f6; border-radius: 18px; box-shadow: 0 10px 30px rgba(75,52,117,.08); }
+    .student-summary { list-style: none; }
+    .student-summary::-webkit-details-marker { display: none; }
+    .student-summary::after { content: '＋'; float: right; color: #8b5cf6; }
+    details[open] > .student-summary::after { content: '−'; }
+    .math-content { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .question-card { transition: border-color .15s ease, box-shadow .15s ease; }
+    .question-card.is-selected { border-color: #8b5cf6 !important; background: #f5f3ff !important; box-shadow: 0 0 0 2px rgba(139,92,246,.18) !important; }
+    .choices-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 18px; margin: 10px 0; }
+    .choices-item { min-width: 0; overflow-wrap: anywhere; }
+    .run-timeline { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+    dialog { width: min(620px, calc(100vw - 24px)); max-height: 85vh; border: 1px solid #ddd6fe; border-radius: 18px; padding: 0; color: #374151; box-shadow: 0 24px 80px rgba(35,20,55,.28); }
+    dialog::backdrop { background: rgba(35,20,55,.45); }
+    @media (max-width: 720px) { body { padding: 10px !important; } .card { border-radius: 14px; } }
+  </style>
+</head>
+<body class="min-h-screen p-5">
+  <main class="shell space-y-4">
+    <header class="card flex flex-wrap items-center justify-between gap-3 p-5">
+      <div><p class="text-[10px] font-bold tracking-[.18em] text-violet-700">每日 BKT 自动题包</p><h1 class="mt-1 text-xl font-black text-violet-950">预演审核工作台</h1><p id="pageMeta" class="mt-1 text-xs text-slate-500">正在读取预演结果…</p></div>
+      <div class="flex flex-wrap gap-2"><a href="/bkt-overview" class="glass-btn rounded-lg px-3 py-2 text-xs">返回 BKT 总览 / 全体重新预演</a><button id="retryFailures" type="button" class="glass-btn rounded-lg px-3 py-2 text-xs">重试失败学生</button><button id="publishNow" type="button" class="hidden rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white">立即发布题包</button><a href="/game-admin" class="glass-btn rounded-lg px-3 py-2 text-xs">学情档案管理</a><button id="refresh" type="button" class="glass-btn-primary rounded-lg px-3 py-2 text-xs">刷新</button></div>
+    </header>
+    <section class="card p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2"><h2 class="text-sm font-bold text-violet-950">本次出题情况</h2><span id="runStatus" class="text-xs font-semibold text-slate-600"></span></div>
+      <div id="runTimeline" class="run-timeline mt-3"></div>
+      <p id="runError" class="mt-2 hidden rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs leading-5 text-rose-800"></p>
+      <div id="summaryCards" class="mt-3 grid gap-2 sm:grid-cols-3"></div>
+      <div class="mt-3 overflow-x-auto">
+        <table class="w-full min-w-[900px] border-collapse text-left text-xs">
+          <thead class="bg-violet-50 text-violet-900"><tr><th class="p-2">学生</th><th class="p-2">题数</th><th class="p-2">本次对应知识点</th><th class="p-2">发布状态</th><th class="p-2">异常 / 说明</th></tr></thead>
+          <tbody id="reportRows"></tbody>
+        </table>
+      </div>
+    </section>
+    <section class="card p-4">
+      <div class="flex flex-wrap items-start justify-between gap-2"><div><h2 class="text-sm font-bold text-violet-950">逐学生题目</h2><p class="mt-1 text-[11px] leading-5 text-slate-500">每名学生的题目默认折叠。勾选题目后，可共用一个 K12 知识点生成题库替换题，也可只从本次练习移除。</p></div><span id="editDeadline" class="text-[11px] font-semibold text-violet-700"></span></div>
+      <div id="studentRows" class="mt-3 space-y-2"></div>
+    </section>
+    <p id="pageMessage" class="text-center text-xs text-slate-500" role="status" aria-live="polite"></p>
+  </main>
+  <dialog id="nodeDialog">
+    <form method="dialog" class="flex max-h-[85vh] flex-col">
+      <header class="flex items-start justify-between gap-3 border-b border-violet-100 bg-violet-50 p-4"><div><h2 id="nodeDialogTitle" class="text-base font-black text-violet-950">选择 K12 知识点</h2><p class="mt-1 text-[11px] leading-5 text-slate-600">所选知识点将共用于该学生当前勾选的所有题目。</p></div><button value="cancel" class="glass-btn rounded-lg px-3 py-1.5 text-xs">关闭</button></header>
+      <div class="space-y-3 overflow-y-auto p-4"><input id="nodeSearch" class="glass-input w-full rounded-lg px-3 py-2 text-xs" placeholder="搜索知识点名称"><label class="block text-xs font-semibold text-slate-700">K12 Concept 知识点<select id="nodeSelect" class="glass-select mt-1 w-full rounded-lg px-3 py-2 text-xs"><option value="">正在加载知识点…</option></select></label><p id="nodeCount" class="text-[10px] text-slate-500"></p><p class="rounded-lg bg-slate-50 p-3 text-[10px] leading-5 text-slate-600">确认后，系统从现有题库中筛选已确认该知识点、题型和难度与原题匹配且可发布的题目。每道勾选题会使用不同的替换题。</p></div>
+      <footer class="flex justify-end gap-2 border-t border-violet-100 p-4"><button id="generateReplacements" type="button" class="glass-btn-primary rounded-lg px-4 py-2 text-xs font-bold">确认知识点并生成</button></footer>
+    </form>
+  </dialog>
+  <script>
+  (() => {
+    const $ = (id) => document.getElementById(id);
+    const jobDate = new URLSearchParams(location.search).get('job_date') || new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Shanghai'}).format(new Date());
+    let data = null;
+    let replaceStudentId = 0;
+    let conceptNodes = [];
+    let loading = false;
+    const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    function token() {
+      const match = document.cookie.match(/(?:^|; )local_token=([^;]*)/);
+      return localStorage.getItem('local_token') || window.__localToken || (match ? decodeURIComponent(match[1]) : '');
+    }
+    function clockNow() {
+      return new Intl.DateTimeFormat('zh-CN', {timeZone:'Asia/Shanghai', hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false}).format(new Date());
+    }
+    async function api(path, options = {}) {
+      const response = await fetch(path, {cache:'no-store', ...options, headers:{'X-Local-Token':token(), ...(options.headers || {})}});
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.detail || result.message || `HTTP ${response.status}`);
+      return result;
+    }
+    function renderMath(root) {
+      if (window.renderWorkbenchMath) window.renderWorkbenchMath(root, {delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false},{left:'\\(',right:'\\)',display:false},{left:'\\[',right:'\\]',display:true}], macros:{'\\fillin':'\\underline{\\hspace{1.5cm}}'}, throwOnError:false, ignoredTags:['script','noscript','style','textarea','pre','code','option']});
+    }
+    function formatQuestionContent(raw) {
+      const choices = [];
+      const mathDelimiter = /(\$\$[\s\S]*?\$\$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|\$[^$\n]*\$)/g;
+      const normalized = String(raw || '').split(mathDelimiter).map((part, index) => {
+        if (index % 2) return part;
+        return part.replace(/\\(text|textit|textbf|textrm|textsf|texttt)\{([^{}]*)\}/g, (_match, command, body) => '\\(' + '\\' + command + '{' + body + '}' + '\\)');
+      }).join('');
+      const source = normalized.replace(/\\begin\{choices\}([\s\S]*?)\\end\{choices\}/g, (_match, body) => {
+        const options = body.split(/\\item\b/).map((part) => part.trim()).filter(Boolean);
+        const index = choices.push(options) - 1;
+        return `\n\nMATHBANK_REVIEW_CHOICES_${index}\n\n`;
+      });
+      let html = esc(source).replace(/\n/g, '<br>');
+      html = html.replace(/MATHBANK_REVIEW_CHOICES_(\d+)/g, (_match, rawIndex) => {
+        const options = choices[Number(rawIndex)] || [];
+        return `<div class="choices-grid">${options.map((option, index) => `<div class="choices-item"><span class="font-bold">${String.fromCharCode(65 + index)}.</span> ${esc(option)}</div>`).join('')}</div>`;
+      });
+      return html;
+    }
+    function setQuestionSelected(card, selected) {
+      if (!card) return;
+      card.classList.toggle('is-selected', selected);
+      card.style.setProperty('background-color', selected ? '#f5f3ff' : '', selected ? 'important' : '');
+      card.style.setProperty('border-color', selected ? '#8b5cf6' : '', selected ? 'important' : '');
+      card.style.setProperty('box-shadow', selected ? '0 0 0 2px rgba(139,92,246,.18)' : '', selected ? 'important' : '');
+    }
+    function uniqueKnowledge(items) {
+      const values = new Map();
+      (items || []).forEach((item) => { if (item?.id) values.set(String(item.id), String(item.name || item.id)); });
+      return Array.from(values.values());
+    }
+    function studentKnowledgeSummary(student) {
+      const actual = uniqueKnowledge((student.items || []).flatMap((item) => item.knowledge_points || []));
+      const targets = uniqueKnowledge(student.targets || []);
+      const values = actual.length ? actual : targets;
+      return values.length ? values.join('、') : '未能定位知识点';
+    }
+    function formatTime(value) {
+      if (!value) return '未记录';
+      const date = new Date(value);
+      return Number.isNaN(date.getTime()) ? '时间格式异常' : new Intl.DateTimeFormat('zh-CN', {
+        timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+      }).format(date);
+    }
+    function runStatusLabel(status, stage) {
+      const labels = {
+        running: '正在执行', retry_wait: '执行失败，等待重试', pending: '本轮未完成',
+        preview_ready: '预演已完成，等待审核', completed: '已完成',
+        completed_with_pending: '已完成，部分学生待处理', failed: '执行失败',
+      };
+      const stages = {
+        pulling: '同步云端作答', training: '更新 BKT 掌握度', students: '生成学生题包',
+        preview_ready: '审核题包已生成', preview_missing: '尚未生成预演', quality_gate: '质量检查',
+      };
+      return `${labels[status] || status || '状态未知'}${stages[stage] ? ` · ${stages[stage]}` : ''}`;
+    }
+    function renderRunTimeline() {
+      const summary = data.summary || {};
+      const history = Array.isArray(summary.preview_round_history) ? summary.preview_round_history : [];
+      const currentRound = history.length + 1;
+      const items = [
+        [`本次预演（第 ${currentRound} 轮）`, formatTime(summary.preview_at)],
+        ['本轮开始', formatTime(data.started_at)],
+        ['最近状态更新时间', formatTime(data.updated_at)],
+        [data.status === 'running' ? '本轮结束' : '本次执行停止 / 返回', formatTime(data.completed_at || (data.status !== 'running' ? data.updated_at : null))],
+      ];
+      $('runTimeline').innerHTML = items.map(([label, value]) => `<div class="rounded-lg border border-violet-100 bg-violet-50/50 px-3 py-2"><div class="text-[10px] text-slate-500">${esc(label)}</div><div class="mt-1 text-xs font-semibold text-violet-950">${esc(value)}</div></div>`).join('');
+      if (history.length) {
+        $('runTimeline').innerHTML += history.slice().reverse().map((round, index) => `<div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"><div class="text-[10px] text-slate-500">此前预演（第 ${Math.max(1, history.length - index)} 轮）</div><div class="mt-1 text-xs font-semibold text-slate-700">${esc(formatTime(round.preview_at))}</div></div>`).join('');
+      }
+      const error = String(data.error || '').trim();
+      $('runError').textContent = error ? `本轮未成功完成：${error}` : '';
+      $('runError').classList.toggle('hidden', !error);
+    }
+    function captureUiState() {
+      const expanded = new Set(Array.from(document.querySelectorAll('#studentRows details[data-student][open]'))
+        .map((item) => String(item.dataset.student)));
+      const selected = new Map();
+      document.querySelectorAll('#studentRows [data-question-check]:checked').forEach((item) => {
+        const studentId = String(item.dataset.studentId);
+        if (!selected.has(studentId)) selected.set(studentId, new Set());
+        selected.get(studentId).add(String(item.value));
+      });
+      return {expanded, selected};
+    }
+    function restoreUiState(state) {
+      document.querySelectorAll('#studentRows details[data-student]').forEach((item) => {
+        item.open = state.expanded.has(String(item.dataset.student));
+      });
+      document.querySelectorAll('#studentRows [data-question-check]').forEach((item) => {
+        item.checked = Boolean(state.selected.get(String(item.dataset.studentId))?.has(String(item.value)));
+        setQuestionSelected(item.closest('[data-question-card]'), item.checked);
+      });
+      (data?.students || []).forEach((row) => updateSelectionCount(Number(row.student_id)));
+    }
+    function render() {
+      if (!data) return;
+      const uiState = captureUiState();
+      const students = data.students || [];
+      const totalQuestions = students.reduce((sum, row) => sum + Number(row.question_count || 0), 0);
+      const anomalyCount = students.filter((row) => row.stage !== 'excluded' && (row.error || !['preview_ready','published'].includes(row.stage))).length;
+      const modifiedCount = students.filter((row) => row.modified).length;
+      const publishedCount = students.filter((row) => row.status === 'published' || row.stage === 'published').length;
+      const skippedCount = students.filter((row) => row.status === 'skipped' && row.stage !== 'excluded').length;
+      const excludedCount = students.filter((row) => row.stage === 'excluded').length;
+      const unfinishedRun = ['running', 'retry_wait', 'pending', 'preview_ready'].includes(data.status);
+      const unresolvedCount = Math.max(0, students.length - publishedCount - skippedCount);
+      const lastUpdated = data.updated_at ? new Date(data.updated_at).getTime() : 0;
+      const looksStale = data.status === 'running' && lastUpdated > 0 && Date.now() - lastUpdated > 5 * 60 * 1000;
+      $('publishNow').classList.toggle('hidden', !(data.status === 'preview_ready' && data.stage === 'preview_ready'));
+      $('runStatus').textContent = data.status === 'preview_ready' ? '预演已结束 · 等待北京时间 10:30 自动发布'
+        : looksStale ? `可能已中断 · 系统仍记为运行中 · 最后更新 ${formatTime(data.updated_at)}` : runStatusLabel(data.status, data.stage);
+      renderRunTimeline();
+      const previewAt = data.summary?.preview_at;
+      const runEnded = Boolean(data.completed_at || ['preview_ready','completed','completed_with_pending','failed'].includes(data.status));
+      $('pageMeta').textContent = `题包日期 ${data.job_date || jobDate} · ${previewAt ? `预演生成于 ${formatTime(previewAt)}` : runEnded ? '本轮已结束，但未生成可审核题包' : '本轮尚未完成，查看下方开始与更新时间'} · ${data.editable ? '当天 10:30 前可修改并确认' : '审核已截止'}`;
+      $('editDeadline').textContent = data.editable ? `审核截止：${data.job_date} 当天 10:30（北京时间）` : '审核已截止或题包已发布，页面只读';
+      $('summaryCards').innerHTML = [
+        ['本次预演题数', `${totalQuestions} 道`],
+        ['异常学生', `${anomalyCount} 人`],
+        ['未确认修改', `${modifiedCount} 人`],
+        ['已发布', `${publishedCount} 人`, 'border-emerald-200 bg-emerald-50 text-emerald-800'],
+        [unfinishedRun ? '待发布' : '未发布', `${unresolvedCount} 人`, unfinishedRun ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-rose-200 bg-rose-50 text-rose-800'],
+        ['已跳过', `${skippedCount} 人`, 'border-rose-200 bg-rose-50 text-rose-800'],
+        ...(excludedCount ? [['不参与 BKT', `${excludedCount} 人`, 'border-slate-200 bg-slate-50 text-slate-700']] : []),
+      ].map(([label, value, tone = 'border-violet-100 bg-violet-50/50 text-violet-950']) => `<div class="rounded-lg border ${tone} px-3 py-2"><div class="text-[10px] text-slate-500">${label}</div><div class="mt-1 text-base font-black">${esc(value)}</div></div>`).join('');
+      $('reportRows').innerHTML = students.length ? students.map((row) => {
+        const excluded = row.stage === 'excluded';
+        const anomaly = excluded ? '教师已设置不参与 BKT 每日出题' : row.error || (row.stage !== 'preview_ready' && row.stage !== 'published' ? (row.stage || row.status) : '无');
+        const points = uniqueKnowledge((row.items || []).flatMap((item) => item.knowledge_points || [])).join('、') || uniqueKnowledge(row.targets || []).join('、') || '未定位';
+        const published = row.status === 'published' || row.stage === 'published';
+        const skipped = row.status === 'skipped';
+        const finished = ['completed','completed_with_pending','failed'].includes(data.status);
+        const state = published ? ['已发布', 'border-emerald-200 bg-emerald-50 text-emerald-800']
+          : excluded ? ['已排除', 'border-slate-200 bg-slate-50 text-slate-700']
+          : skipped ? ['已跳过', 'border-rose-200 bg-rose-50 text-rose-800']
+          : finished ? ['未发布', 'border-rose-200 bg-rose-50 text-rose-800']
+          : ['待发布', 'border-amber-200 bg-amber-50 text-amber-800'];
+        return `<tr class="border-b border-violet-100"><td class="p-2 font-semibold">${esc(row.student_name || '未知学生')}</td><td class="p-2">${Number(row.question_count || 0)} 道</td><td class="max-w-[420px] p-2 leading-5">${esc(points)}</td><td class="p-2"><span class="inline-flex min-w-16 justify-center rounded-md border px-2.5 py-1 font-bold ${state[1]}">${state[0]}</span></td><td class="p-2 ${excluded ? 'text-slate-500' : anomaly === '无' ? 'text-emerald-700' : 'text-amber-800'}">${esc(anomaly)}</td></tr>`;
+      }).join('') : '<tr><td colspan="5" class="p-4 text-center text-slate-500">本次没有学生出题记录。</td></tr>';
+      const practiceStudents = students.filter((row) => row.stage !== 'excluded');
+      $('studentRows').innerHTML = practiceStudents.length ? practiceStudents.map((row) => renderStudent(row)).join('') : '<p class="rounded-xl border border-dashed border-violet-200 p-5 text-center text-xs text-slate-500">暂无学生练习。</p>';
+      $('studentRows').querySelectorAll('.math-content').forEach(renderMath);
+      $('studentRows').querySelectorAll('[data-replace]').forEach((button) => button.addEventListener('click', () => openNodePicker(Number(button.dataset.studentId))));
+      $('studentRows').querySelectorAll('[data-delete]').forEach((button) => button.addEventListener('click', () => deleteSelected(Number(button.dataset.studentId))));
+      $('studentRows').querySelectorAll('[data-approve]').forEach((button) => button.addEventListener('click', () => approveStudent(Number(button.dataset.studentId))));
+      $('studentRows').querySelectorAll('[data-select-all]').forEach((button) => button.addEventListener('click', () => selectAll(Number(button.dataset.studentId), true)));
+      $('studentRows').querySelectorAll('[data-select-none]').forEach((button) => button.addEventListener('click', () => selectAll(Number(button.dataset.studentId), false)));
+      $('studentRows').querySelectorAll('[data-question-check]').forEach((checkbox) => checkbox.addEventListener('change', () => {
+        setQuestionSelected(checkbox.closest('[data-question-card]'), checkbox.checked);
+        updateSelectionCount(Number(checkbox.dataset.studentId));
+      }));
+      $('studentRows').querySelectorAll('[data-delete-question]').forEach((button) => button.addEventListener('click', () => deleteOneQuestion(Number(button.dataset.studentId), Number(button.dataset.questionId), Number(button.dataset.questionNumber))));
+      restoreUiState(uiState);
+    }
+    function renderStudent(row) {
+      const buttonsDisabled = !data.editable;
+      const edited = row.modified ? '<span class="rounded-full bg-amber-100 px-2 py-1 text-[10px] font-bold text-amber-900">有未确认修改</span>'
+        : row.approved ? '<span class="rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-bold text-emerald-800">已审核，等待 10:30 发布</span>'
+        : '<span class="rounded-full bg-slate-100 px-2 py-1 text-[10px] text-slate-600">沿用 BKT 预演版</span>';
+      const questionCards = (row.items || []).map((item, index) => {
+        const q = item.question || {};
+        const points = (item.knowledge_points || []).map((point) => point.name).filter(Boolean).join('、') || '知识点待核对';
+        const images = (q.question_image_paths || q.image_paths || []).map((path) => `<img src="${esc(path)}" alt="题目插图" loading="lazy" class="mt-2 max-h-52 max-w-full rounded-lg border border-slate-200 bg-white object-contain">`).join('');
+        const answer = q.answer_markdown ? `<details class="mt-2"><summary class="cursor-pointer text-[10px] font-semibold text-slate-500">答案与解析</summary><div class="math-content mt-1 rounded-lg bg-slate-50 p-2 text-[11px] leading-5">${formatQuestionContent(q.answer_markdown)}</div></details>` : '';
+        return `<article data-question-card class="question-card rounded-xl border border-slate-200 bg-white p-3"><div class="flex flex-wrap items-start gap-2"><label class="flex shrink-0 items-center gap-1 text-[10px] text-violet-800"><input type="checkbox" data-question-check data-student-id="${Number(row.student_id)}" value="${Number(item.question_id)}" ${buttonsDisabled ? 'disabled' : ''}>替换</label><div class="min-w-0 flex-1"><div class="mb-2 flex flex-wrap gap-1.5"><span class="rounded bg-violet-50 px-2 py-1 text-[10px] text-violet-800">第 ${index + 1} 题 · ${esc(q.difficulty || '难度未标')}</span><span class="rounded bg-slate-100 px-2 py-1 text-[10px] text-slate-600">${esc(points)}</span>${item.replacement_of_question_id ? '<span class="rounded bg-emerald-50 px-2 py-1 text-[10px] text-emerald-700">已替换</span>' : ''}</div><div class="math-content text-xs leading-6 text-slate-800">${formatQuestionContent(q.content || '题目内容不可用')}</div>${images}${answer}</div><button type="button" data-delete-question data-student-id="${Number(row.student_id)}" data-question-id="${Number(item.question_id)}" data-question-number="${index + 1}" ${buttonsDisabled ? 'disabled' : ''} class="shrink-0 rounded-lg border border-rose-200 px-2.5 py-1.5 text-[10px] text-rose-700 hover:bg-rose-50 disabled:opacity-40">删除</button></div></article>`;
+      }).join('');
+      const actions = data.editable ? `<div class="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-violet-50/70 p-3"><span data-selection-count="${Number(row.student_id)}" class="mr-auto text-[10px] text-slate-600">已选 0 题</span><button type="button" data-select-all data-student-id="${Number(row.student_id)}" class="glass-btn rounded-lg px-2.5 py-1.5 text-[10px]">全选</button><button type="button" data-select-none data-student-id="${Number(row.student_id)}" class="glass-btn rounded-lg px-2.5 py-1.5 text-[10px]">取消全选</button><button type="button" data-delete data-student-id="${Number(row.student_id)}" ${buttonsDisabled ? 'disabled' : ''} class="rounded-lg border border-rose-200 px-2.5 py-1.5 text-[10px] text-rose-700 disabled:opacity-40">从本次练习移除</button><button type="button" data-replace data-student-id="${Number(row.student_id)}" ${buttonsDisabled ? 'disabled' : ''} class="glass-btn-primary rounded-lg px-2.5 py-1.5 text-[10px] disabled:opacity-40">按共同知识点生成替换题</button>${row.modified ? `<button type="button" data-approve data-student-id="${Number(row.student_id)}" ${buttonsDisabled ? 'disabled' : ''} class="rounded-lg bg-emerald-700 px-3 py-1.5 text-[10px] font-bold text-white disabled:opacity-40">确认并审核发布</button>` : ''}</div>` : '';
+      const targets = (row.targets || []).map((item) => `<span class="rounded-full bg-violet-50 px-2 py-1 text-[10px] text-violet-800">${esc(item.name)} · ${esc(item.kind)}</span>`).join('');
+      return `<details class="rounded-xl border border-violet-100 bg-white/70 p-3" data-student="${Number(row.student_id)}"><summary class="student-summary cursor-pointer pr-5 text-xs font-bold text-slate-800"><span>${esc(row.student_name || '未知学生')} · ${Number(row.question_count || 0)} 道题</span><span class="ml-2 inline-flex">${edited}</span><span class="mt-1 block text-[10px] font-normal text-slate-500">${esc(studentKnowledgeSummary(row))}</span></summary><div class="mt-3 flex flex-wrap gap-1.5">${targets || '<span class="text-[10px] text-slate-400">没有记录到目标知识点</span>'}</div>${row.error ? `<p class="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-[10px] leading-5 text-amber-900">${esc(row.error)}</p>` : ''}<div class="mt-3 space-y-2">${questionCards || '<p class="rounded-lg border border-dashed border-slate-200 p-4 text-center text-xs text-slate-500">本次没有可显示的题目。</p>'}</div>${actions}</details>`;
+    }
+    async function load() {
+      if (loading) return;
+      loading = true;
+      $('refresh').disabled = true;
+      $('refresh').textContent = '刷新中…';
+      if (!data) $('runStatus').textContent = '正在读取最新数据…';
+      $('pageMessage').textContent = '正在读取最新预演数据…（约需 10–20 秒，请稍候）';
+      try {
+        data = await api(`/api/bkt/automation/${encodeURIComponent(jobDate)}/review`);
+        render();
+        $('pageMessage').textContent = `已同步 ${clockNow()} · ` + (data.editable ? '修改会先保存在独立审核草稿中。只有点击“确认并审核发布”的学生会使用修改版；未确认的修改会在 10:30 发布时舍弃。也可以直接点击“立即发布题包”。' : '审核窗口已关闭或题包已发布；未经确认的修改不会替换原始 BKT 预演题包。');
+        const unapproved = (data.students || []).filter((row) => row.modified).length;
+        const publishDeadline = data.deadline ? new Date(data.deadline).getTime() : new Date(`${jobDate}T01:30:00+08:00`).getTime();
+
+        if (unapproved && Date.now() >= publishDeadline) {
+          const key = `bkt-review-warning:${jobDate}`;
+          if (!sessionStorage.getItem(key)) {
+            sessionStorage.setItem(key, '1');
+            window.alert('你修改过题目，但尚未点击“确认并审核发布”。本次发布将按修改前的 BKT 原始内容发布。');
+          }
+        }
+      } catch (error) {
+        if (!data) $('runStatus').textContent = '读取失败';
+        $('pageMessage').textContent = `读取失败：${error.message}。请点击右上角“刷新”重试。`;
+      } finally {
+        loading = false;
+        $('refresh').disabled = false;
+        $('refresh').textContent = '刷新';
+      }
+    }
+    function selectedIds(studentId) {
+      return Array.from(document.querySelectorAll(`[data-question-check][data-student-id="${studentId}"]:checked`)).map((item) => Number(item.value));
+    }
+    function updateSelectionCount(studentId) {
+      const count = selectedIds(studentId).length;
+      const node = document.querySelector(`[data-selection-count="${studentId}"]`);
+      if (node) node.textContent = `已选 ${count} 题`;
+    }
+    function selectAll(studentId, checked) {
+      document.querySelectorAll(`[data-question-check][data-student-id="${studentId}"]`).forEach((item) => { item.checked = checked; });
+      updateSelectionCount(studentId);
+    }
+    async function openNodePicker(studentId) {
+      const ids = selectedIds(studentId);
+      if (!ids.length) { window.alert('请先勾选要替换的题目。'); return; }
+      replaceStudentId = studentId;
+      $('nodeDialogTitle').textContent = `选择 K12 知识点 · ${data.students.find((row) => Number(row.student_id) === studentId)?.student_name || ''}`;
+      $('nodeSelect').innerHTML = '<option value="">正在加载知识点…</option>';
+      $('nodeSearch').value = '';
+      $('nodeDialog').showModal();
+      try {
+        const result = await api(`/api/bkt/automation/${encodeURIComponent(jobDate)}/k12-nodes?student_id=${studentId}`);
+        conceptNodes = result.items || [];
+        renderNodeOptions('');
+      } catch (error) {
+        $('nodeSelect').innerHTML = '<option value="">加载失败</option>';
+        $('nodeCount').textContent = error.message;
+      }
+    }
+    function renderNodeOptions(term) {
+      const filtered = conceptNodes.filter((item) => !term || String(item.name || '').includes(term) || String(item.grade || '').includes(term));
+      const groups = new Map();
+      filtered.forEach((item) => {
+        const grade = item.grade || '年级未标';
+        if (!groups.has(grade)) groups.set(grade, []);
+        groups.get(grade).push(item);
+      });
+      $('nodeSelect').innerHTML = '<option value="">请选择一个知识点</option>' + Array.from(groups, ([grade, items]) => `<optgroup label="${esc(grade)}">${items.map((item) => `<option value="${esc(item.id)}">${esc(item.name)}${item.properties?.definition ? ` · ${esc(item.properties.definition)}` : ''}</option>`).join('')}</optgroup>`).join('');
+      $('nodeCount').textContent = `显示 ${filtered.length} / ${conceptNodes.length} 个知识点 · 图谱 ${esc(data.students.find((row) => Number(row.student_id) === replaceStudentId)?.k12_graph_version || '')}`;
+    }
+    async function deleteSelected(studentId) {
+      const ids = selectedIds(studentId);
+      if (!ids.length) { window.alert('请先勾选要移除的题目。'); return; }
+      if (!window.confirm(`确定只从本次练习移除选中的 ${ids.length} 道题吗？题库中的原题不会删除。`)) return;
+      await mutateStudent(studentId, 'delete', {question_ids:ids}, '已从本次练习移除所选题目。修改尚未审核，发布前点击“确认并审核发布”才会采用。');
+    }
+    async function deleteOneQuestion(studentId, questionId, questionNumber) {
+      if (!window.confirm(`确定将第 ${questionNumber} 题从本次题包移除吗？题库中的原题不会删除。`)) return;
+      await mutateStudent(studentId, 'delete', {question_ids:[questionId]}, `第 ${questionNumber} 题已从本次题包移除。修改尚未审核，发布前点击“确认并审核发布”才会采用。`);
+    }
+    async function approveStudent(studentId) {
+      const row = data.students.find((item) => Number(item.student_id) === studentId);
+      if (!window.confirm(`确认审核 ${row?.student_name || '该学生'} 的 ${row?.question_count || 0} 道题？审核版将在北京时间 10:30 自动发布。`)) return;
+      await mutateStudent(studentId, 'approve', {}, '已确认审核；该学生将在 10:30 使用审核版，其余学生仍按各自的 BKT 预演题包发布。');
+    }
+    async function mutateStudent(studentId, action, body, successMessage) {
+      loading = true;
+      $('pageMessage').textContent = '正在保存…';
+      try {
+        const result = await api(`/api/bkt/automation/${encodeURIComponent(jobDate)}/students/${studentId}/${action}`, {
+          method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body),
+        });
+        const index = data.students.findIndex((row) => Number(row.student_id) === studentId);
+        if (index >= 0) data.students[index] = result;
+        data.summary.question_count_total = data.students.reduce((sum, row) => sum + Number(row.question_count || 0), 0);
+        $('pageMessage').textContent = successMessage;
+        render();
+      } catch (error) {
+        $('pageMessage').textContent = `操作失败：${error.message}`;
+      } finally {
+        loading = false;
+      }
+    }
+    $('nodeSearch').addEventListener('input', (event) => renderNodeOptions(event.target.value.trim()));
+    $('publishNow').addEventListener('click', async () => {
+      if (!data || data.status !== 'preview_ready') return;
+      if (!window.confirm('确认立即发布本次冻结题包吗？未点击“确认并审核发布”的修改将按原始预演版发布；发布成功后今晚的自动发布会跳过。')) return;
+      loading = true;
+      $('publishNow').disabled = true;
+      $('pageMessage').textContent = '正在立即发布题包…';
+      try {
+        data = await api(`/api/bkt/automation/${encodeURIComponent(jobDate)}/publish-now`, {method:'POST'});
+        render();
+        $('pageMessage').textContent = data.status === 'completed'
+          ? '题包已立即发布；本题包日期的 10:30 自动发布已跳过。'
+          : data.status === 'completed_with_pending'
+            ? '发布流程已结束，部分学生仍待处理；已发布学生不会重复发布。'
+            : `发布流程返回状态：${data.status || '未知'}，请刷新查看逐学生结果。`;
+      } catch (error) {
+        $('pageMessage').textContent = `立即发布失败：${error.message}`;
+      } finally {
+        loading = false;
+        $('publishNow').disabled = false;
+      }
+    });
+    $('generateReplacements').addEventListener('click', async () => {
+      const nodeId = $('nodeSelect').value;
+      const ids = selectedIds(replaceStudentId);
+      if (!nodeId) { window.alert('请选择一个 K12 知识点。'); return; }
+      $('nodeDialog').close();
+      await mutateStudent(replaceStudentId, 'replace', {question_ids:ids, k12_node_id:nodeId}, '替换题已生成并保存为未确认修改。审核前仍会按原题发布。');
+    });
+    $('refresh').addEventListener('click', () => load());
+    $('retryFailures').addEventListener('click', async () => {
+      if (!data?.editable) { $('pageMessage').textContent = '本轮审核已截止，不能重试。'; return; }
+      const failed = (data.students || []).filter((row) => ['profile','generation','quality_gate','preview_error'].includes(row.stage) && row.status !== 'published');
+      if (!failed.length) { $('pageMessage').textContent = '没有可重试的失败学生。'; return; }
+      if (!window.confirm(`仅重试 ${failed.length} 名失败学生，成功学生的题包和审核修改保持不变。继续吗？`)) return;
+      $('retryFailures').disabled = true;
+      $('pageMessage').textContent = '正在仅重试失败学生…';
+      try {
+        data = await api(`/api/bkt/automation/${encodeURIComponent(jobDate)}/retry-preview-failures`, {
+          method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({student_ids:failed.map((row) => Number(row.student_id))}),
+        });
+        render();
+        $('pageMessage').textContent = '失败学生已重试；成功学生题包保持不动。';
+      } catch (error) { $('pageMessage').textContent = `重试失败：${error.message}`; }
+      finally { $('retryFailures').disabled = false; }
+    });
+    load();
+  })();
+  </script>
+</body>
+</html>

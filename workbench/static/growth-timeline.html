@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<link rel="stylesheet" href="/static/css/local-base.css">
+<script src="/static/js/local-math.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>成长时间线 · 数学题库</title>
+<link rel="icon" type="image/svg+xml" href="/static/workbench-symbol.svg">
+
+<style>
+  :root {
+    --bg: #f5f4fa;
+    --panel: #ffffff;
+    --border: #e5e2f0;
+    --border-strong: #d5d0e6;
+    --text: #1f2430;
+    --muted: #6b7280;
+    --brand: #6d28d9;
+    --brand-soft: #f3ecff;
+    --axis: #ddd6fe;
+    --radius: 14px;
+    --shadow: 0 10px 30px rgba(76, 45, 140, 0.07);
+    --heat-none: #cbd5e1;
+    --heat-low: #e05b5b;
+    --heat-warn: #e08a3c;
+    --heat-mid: #c9a227;
+    --heat-good: #4f9d78;
+    --heat-full: #2f8f5b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+    padding-bottom: 48px;
+  }
+  button, input, select, textarea { font-family: inherit; font-size: inherit; color: inherit; }
+  a { color: var(--brand); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .hidden { display: none !important; }
+
+  .topbar {
+    position: sticky; top: 0; z-index: 20;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    min-height: 64px; padding: 10px max(20px, calc((100vw - 1240px) / 2));
+    background: rgba(255,255,255,.92); backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .brand-mark {
+    width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center;
+    color: #fff; font-size: 16px;
+    background: linear-gradient(145deg, #8b5cf6, #5b21b6);
+    box-shadow: 0 6px 16px rgba(109,40,217,.28);
+  }
+  .brand-name { font-size: 15px; font-weight: 800; letter-spacing: .2px; }
+  .brand-sub { font-size: 11px; color: var(--muted); }
+  .top-actions { display: flex; align-items: center; gap: 14px; }
+  .top-link { font-size: 12px; color: var(--muted); padding: 7px 10px; border-radius: 8px; }
+  .top-link:hover { color: var(--brand); background: var(--brand-soft); text-decoration: none; }
+
+  .shell {
+    width: min(1240px, 100%); margin: 0 auto; padding: 22px 20px 0;
+    display: grid; grid-template-columns: minmax(228px, 268px) minmax(0, 1fr); gap: 18px;
+    align-items: start;
+  }
+  .panel {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: var(--radius); box-shadow: var(--shadow);
+  }
+  .student-panel { padding: 14px; position: sticky; top: 82px; }
+  .panel-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 10px; font-size: 13px; font-weight: 800; }
+  .panel-title small { font-size: 10px; font-weight: 500; color: var(--muted); }
+  .search {
+    width: 100%; height: 38px; padding: 0 11px; border: 1px solid var(--border);
+    border-radius: 9px; background: #fff; outline: none;
+  }
+  .search:focus { border-color: #c4b5fd; box-shadow: 0 0 0 3px rgba(139,92,246,.12); }
+  .student-list { display: grid; gap: 4px; margin-top: 9px; max-height: min(70vh, 640px); overflow: auto; }
+  .student-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    width: 100%; padding: 8px 10px; border: 1px solid transparent; border-radius: 9px;
+    background: transparent; text-align: left; cursor: pointer; min-height: 46px;
+  }
+  .student-item:hover { background: #faf9ff; }
+  .student-item.active { background: var(--brand-soft); border-color: #ddd6fe; color: #5b21b6; }
+  .student-item strong { display: block; font-size: 12.5px; }
+  .student-item small { display: block; margin-top: 2px; font-size: 10px; color: var(--muted); }
+  .student-item .count { font-size: 10px; color: var(--muted); white-space: nowrap; }
+
+  .workspace { display: grid; gap: 14px; min-width: 0; }
+  .head { padding: 16px 18px; display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+  .head h1 { margin: 0; font-size: 20px; line-height: 1.35; color: #4c1d95; }
+  .head p { margin: 4px 0 0; font-size: 11.5px; color: var(--muted); }
+  .head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    min-height: 36px; padding: 0 13px; border-radius: 9px; cursor: pointer;
+    border: 1px solid var(--border-strong); background: #fff; color: var(--text);
+    font-size: 12px; font-weight: 700;
+  }
+  .btn:hover { border-color: #c4b5fd; color: var(--brand); }
+  .btn-primary { border-color: var(--brand); background: var(--brand); color: #fff; }
+  .btn-primary:hover { background: #5b21b6; border-color: #5b21b6; color: #fff; }
+  .btn-ghost { border-color: transparent; background: transparent; color: var(--muted); }
+  .btn-ghost:hover { background: var(--brand-soft); }
+  .btn-danger:hover { border-color: #fda4af; color: #b42318; background: #fff1f2; }
+  .btn:disabled { opacity: .55; cursor: wait; }
+  .btn-sm { min-height: 30px; padding: 0 10px; font-size: 11px; }
+
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .stat { padding: 13px 15px; }
+  .stat-label { font-size: 10.5px; color: var(--muted); }
+  .stat-value { margin-top: 3px; font-size: 21px; font-weight: 800; line-height: 1.2; color: #3b0764; }
+  .stat-value small { font-size: 11px; font-weight: 600; color: var(--muted); margin-left: 3px; }
+  .stat-note { margin-top: 2px; font-size: 10px; color: var(--muted); }
+
+  .timeline-panel { padding: 16px 18px 20px; }
+  .timeline-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+  .timeline-head h2 { margin: 0; font-size: 14px; }
+  .timeline-head small { font-size: 10.5px; font-weight: 500; color: var(--muted); }
+  .settings-inline { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+  .settings-inline input {
+    width: 74px; height: 30px; padding: 0 8px; border: 1px solid var(--border);
+    border-radius: 8px; background: #fff; outline: none; text-align: right;
+  }
+
+  .timeline { list-style: none; margin: 12px 0 0; padding: 0 0 0 4px; position: relative; }
+  .timeline::before {
+    content: ""; position: absolute; left: 13px; top: 8px; bottom: 8px; width: 2px;
+    background: linear-gradient(180deg, #ddd6fe, #ede9fe 60%, transparent);
+    border-radius: 2px;
+  }
+  .tl-node { position: relative; padding: 0 0 12px 38px; }
+  .tl-dot {
+    position: absolute; left: 6px; top: 18px; width: 15px; height: 15px; border-radius: 50%;
+    background: #fff; border: 3px solid var(--heat-none); box-shadow: 0 0 0 4px #fff;
+  }
+  .tl-dot.heat-low { border-color: var(--heat-low); }
+  .tl-dot.heat-warn { border-color: var(--heat-warn); }
+  .tl-dot.heat-mid { border-color: var(--heat-mid); }
+  .tl-dot.heat-good { border-color: var(--heat-good); }
+  .tl-dot.heat-full { border-color: var(--heat-full); }
+
+  .tl-card { border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden; transition: box-shadow .18s, border-color .18s; }
+  .tl-card:hover { border-color: #ddd6fe; box-shadow: 0 8px 22px rgba(109,40,217,.08); }
+  .tl-summary {
+    display: grid; width: 100%; cursor: pointer; text-align: left; border: 0; background: transparent;
+    grid-template-columns: 62px 128px minmax(0, 1fr) 132px 58px 18px;
+    align-items: center; gap: 10px; padding: 13px 14px;
+  }
+  .tl-seq { font-size: 10px; font-weight: 800; color: #7c3aed; letter-spacing: .3px; }
+  .tl-date { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+  .tl-topic { font-size: 13px; font-weight: 700; color: #1f2430; overflow-wrap: anywhere; }
+  .tl-bar { position: relative; height: 7px; border-radius: 5px; background: #eef0f6; overflow: hidden; }
+  .tl-bar-fill { position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: var(--heat-none); }
+  .tl-bar-fill.heat-low { background: var(--heat-low); }
+  .tl-bar-fill.heat-warn { background: var(--heat-warn); }
+  .tl-bar-fill.heat-mid { background: var(--heat-mid); }
+  .tl-bar-fill.heat-good { background: var(--heat-good); }
+  .tl-bar-fill.heat-full { background: var(--heat-full); }
+  .tl-pct { font-size: 12px; font-weight: 800; text-align: right; color: #4b5563; }
+  .tl-pct.none { color: #9aa3b2; font-weight: 600; font-size: 10.5px; }
+  .tl-pct.heat-low { color: var(--heat-low); }
+  .tl-pct.heat-warn { color: #a86b1d; }
+  .tl-pct.heat-mid { color: #8a6f10; }
+  .tl-pct.heat-good { color: #2f7a58; }
+  .tl-pct.heat-full { color: var(--heat-full); }
+  .tl-chev { color: #b5adc9; font-size: 11px; transition: transform .18s; }
+  .tl-card.open .tl-chev { transform: rotate(90deg); }
+
+  .tl-detail { border-top: 1px dashed var(--border); padding: 14px; display: grid; gap: 13px; }
+  .detail-block h4 { margin: 0 0 5px; font-size: 10.5px; font-weight: 800; color: #6d28d9; letter-spacing: .4px; }
+  .detail-block p { margin: 0; font-size: 12.5px; line-height: 1.85; color: #374151; white-space: pre-line; overflow-wrap: anywhere; }
+  .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .stars { color: #c48a1a; letter-spacing: 2px; font-size: 13px; }
+  .stars .empty { color: #e2e0ee; }
+  .tag-list { display: flex; flex-wrap: wrap; gap: 5px; }
+  .tag { border: 1px solid #e7e2f6; background: #f7f4ff; color: #5b21b6; border-radius: 6px; padding: 3px 7px; font-size: 10.5px; }
+  .tag.weak { border-color: #f2dfd6; background: #fff8f4; color: #9a4d34; }
+  .empty-text { font-size: 11.5px; color: #9aa3b2; }
+  .node-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .mastery-edit { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+  .mastery-edit input { width: 66px; height: 30px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; text-align: right; outline: none; }
+  .source-badge { display: inline-flex; align-items: center; gap: 4px; border: 1px dashed #ddd6fe; color: #7c3aed; border-radius: 999px; padding: 1px 8px; font-size: 9.5px; font-weight: 700; }
+
+  .plan-card { margin-top: 6px; padding: 15px 16px; border: 1px solid #e9e2ff; border-radius: 12px; background: linear-gradient(180deg, #faf8ff, #fff); }
+  .plan-card h3 { margin: 0; font-size: 12.5px; color: #5b21b6; display: flex; align-items: center; gap: 7px; }
+  .plan-card .plan-note { margin: 5px 0 10px; font-size: 10.5px; color: var(--muted); }
+  .plan-list { display: grid; gap: 6px; counter-reset: plan; margin: 0; padding: 0; list-style: none; }
+  .plan-list li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 8px; font-size: 12px; color: #3f3a52; line-height: 1.7; padding: 7px 10px; background: #fff; border: 1px solid #f0edfa; border-radius: 8px; }
+  .plan-list li::before { counter-increment: plan; content: counter(plan, decimal-leading-zero); font-size: 9.5px; font-weight: 800; color: #8b5cf6; padding-top: 3px; }
+
+  .modal { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; padding: 20px; background: rgba(24,18,42,.45); }
+  .modal.open { display: flex; }
+  .modal-card { width: min(520px, 100%); max-height: 90vh; overflow: auto; background: #fff; border-radius: 16px; box-shadow: 0 24px 60px rgba(24,18,42,.28); }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 18px; border-bottom: 1px solid var(--border); }
+  .modal-head h3 { margin: 0; font-size: 15px; color: #4c1d95; }
+  .modal-body { padding: 16px 18px; display: grid; gap: 12px; }
+  .modal-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 18px; border-top: 1px solid var(--border); }
+  .field-label { display: block; margin-bottom: 5px; font-size: 11px; font-weight: 800; color: #4b5563; }
+  .field-label small { font-weight: 500; color: var(--muted); }
+  .field {
+    width: 100%; height: 38px; padding: 0 10px; border: 1px solid var(--border);
+    border-radius: 9px; background: #fff; outline: none;
+  }
+  textarea.field { height: auto; min-height: 84px; padding: 10px; line-height: 1.7; resize: vertical; }
+  .field:focus { border-color: #c4b5fd; box-shadow: 0 0 0 3px rgba(139,92,246,.12); }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .status-line { min-height: 17px; font-size: 11px; color: var(--muted); }
+  .status-line.error { color: #b42318; }
+  .status-line.success { color: #2f7a58; }
+  .qr-box { display: grid; place-items: center; gap: 8px; padding: 12px; border: 1px dashed var(--border-strong); border-radius: 12px; background: #fcfbff; }
+  .qr-box img { width: 190px; height: 190px; border-radius: 8px; background: #fff; }
+  .qr-url { width: 100%; font-size: 10.5px; color: var(--muted); word-break: break-all; text-align: center; }
+  .placeholder-card { padding: 34px 20px; text-align: center; color: var(--muted); font-size: 12.5px; }
+
+  @media (max-width: 900px) {
+    .shell { grid-template-columns: 1fr; padding: 14px 12px 0; }
+    .student-panel { position: static; }
+    .student-list { grid-template-columns: 1fr 1fr; max-height: 220px; }
+    .stats { grid-template-columns: 1fr 1fr; }
+    .tl-summary { grid-template-columns: 1fr auto; grid-template-areas: "seq pct" "topic topic" "date bar"; gap: 6px 8px; }
+    .tl-seq { grid-area: seq; }
+    .tl-pct { grid-area: pct; }
+    .tl-topic { grid-area: topic; }
+    .tl-date { grid-area: date; }
+    .tl-bar { grid-area: bar; }
+    .tl-chev { display: none; }
+    .detail-grid { grid-template-columns: 1fr; }
+    .field-row { grid-template-columns: 1fr; }
+    .timeline-head { align-items: flex-start; flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark"><i class="fa-solid fa-timeline" aria-hidden="true"></i></div>
+    <div>
+      <div class="brand-name">成长时间线</div>
+      <div class="brand-sub">机构学生 · 每节课上了什么、掌握得怎么样</div>
+    </div>
+  </div>
+  <div class="top-actions">
+    <a class="top-link" href="/" target="_blank" rel="noopener"><i class="fa-solid fa-house" aria-hidden="true"></i> 题库首页</a>
+    <a class="top-link" href="/module5-feedback" target="_blank" rel="noopener"><i class="fa-solid fa-comment-dots" aria-hidden="true"></i> 课后反馈</a>
+  </div>
+</header>
+
+<main class="shell">
+  <aside class="panel student-panel">
+    <h2 class="panel-title">选择学生 <small id="studentCount"></small></h2>
+    <input id="studentSearch" class="search" type="search" placeholder="搜索学生姓名" autocomplete="off">
+    <div id="studentList" class="student-list"></div>
+  </aside>
+
+  <section id="workspace" class="workspace">
+    <div id="placeholder" class="panel placeholder-card">
+      <p style="margin:0 0 6px;font-size:13px;font-weight:700;color:#4c1d95">先在左边选一个学生</p>
+      <p style="margin:0">时间线按实际上课记录展示：每生成一次课堂反馈就自动多一个节点，<br>没发反馈的课可以手动补一节。</p>
+    </div>
+
+    <div id="detail" class="workspace hidden">
+      <section class="panel head">
+        <div>
+          <h1 id="studentName"></h1>
+          <p id="studentMeta"></p>
+        </div>
+        <div class="head-actions">
+          <button id="addNodeBtn" type="button" class="btn"><i class="fa-solid fa-plus" aria-hidden="true"></i> 手动加一节</button>
+          <button id="shareBtn" type="button" class="btn btn-primary"><i class="fa-solid fa-qrcode" aria-hidden="true"></i> 家长二维码</button>
+        </div>
+      </section>
+
+      <div id="stats" class="stats"></div>
+
+      <section class="panel timeline-panel">
+        <div class="timeline-head">
+          <div>
+            <h2>课程时间线 <small id="timelineHint"></small></h2>
+          </div>
+          <label class="settings-inline">
+            每节默认时长
+            <input id="defaultMinutes" type="number" min="10" max="480" step="5" inputmode="numeric">
+            <span>分钟</span>
+          </label>
+        </div>
+        <ol id="timeline" class="timeline"></ol>
+        <div id="planCard"></div>
+      </section>
+    </div>
+  </section>
+</main>
+
+<!-- 手动节点弹窗 -->
+<div id="nodeModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="nodeModalTitle">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 id="nodeModalTitle">手动补一节</h3>
+      <button id="nodeModalClose" type="button" class="btn btn-ghost btn-sm">关闭</button>
+    </div>
+    <form id="nodeForm" class="modal-body">
+      <input id="nodeId" type="hidden">
+      <div>
+        <label class="field-label" for="nodeDate">上课日期</label>
+        <input id="nodeDate" class="field" type="date" required>
+      </div>
+      <div>
+        <label class="field-label" for="nodeTopic">本节内容</label>
+        <input id="nodeTopic" class="field" type="text" maxlength="500" placeholder="例：一次函数图象与 k、b 的关系" required>
+      </div>
+      <div class="field-row">
+        <div>
+          <label class="field-label" for="nodeMastery">本节掌握度（%）</label>
+          <input id="nodeMastery" class="field" type="number" min="0" max="100" step="1" placeholder="85">
+        </div>
+        <div>
+          <label class="field-label" for="nodeDuration">本课时长（分钟）<small>留空 = 默认</small></label>
+          <input id="nodeDuration" class="field" type="number" min="10" max="480" step="5" placeholder="120">
+        </div>
+      </div>
+      <div>
+        <label class="field-label" for="nodeFeedback">家长可见反馈 <small>可留空</small></label>
+        <textarea id="nodeFeedback" class="field" maxlength="1000" placeholder="这节课孩子的状态、重点与需要练的地方"></textarea>
+      </div>
+      <div class="field-row">
+        <div>
+          <label class="field-label" for="nodeCalcStars">计算能力星级</label>
+          <select id="nodeCalcStars" class="field"></select>
+        </div>
+        <div>
+          <label class="field-label" for="nodePerfStars">课堂表现星级</label>
+          <select id="nodePerfStars" class="field"></select>
+        </div>
+      </div>
+      <div id="nodeStatus" class="status-line" role="status"></div>
+    </form>
+    <div class="modal-foot">
+      <button id="nodeDeleteBtn" type="button" class="btn btn-danger btn-sm hidden"><i class="fa-solid fa-trash" aria-hidden="true"></i> 删除这节</button>
+      <div style="display:flex;gap:8px;margin-left:auto">
+        <button id="nodeCancelBtn" type="button" class="btn">取消</button>
+        <button id="nodeSaveBtn" type="button" class="btn btn-primary"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> 保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 家长二维码弹窗 -->
+<div id="shareModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="shareModalTitle">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 id="shareModalTitle">家长只读二维码</h3>
+      <button id="shareModalClose" type="button" class="btn btn-ghost btn-sm">关闭</button>
+    </div>
+    <div class="modal-body">
+      <p style="margin:0;font-size:11.5px;color:var(--muted)">
+        家长扫码后只能看到这个学生的时间线，页面只读：看不到作业、口述原文、内部编号；
+        「重新生成」会让旧二维码立刻失效。
+      </p>
+      <div id="shareContent"></div>
+      <div id="shareStatus" class="status-line" role="status"></div>
+    </div>
+    <div class="modal-foot">
+      <button id="shareRevokeBtn" type="button" class="btn btn-danger btn-sm">停用链接</button>
+      <div style="display:flex;gap:8px;margin-left:auto">
+        <button id="shareCopyBtn" type="button" class="btn"><i class="fa-solid fa-link" aria-hidden="true"></i> 复制链接</button>
+        <button id="shareCreateBtn" type="button" class="btn btn-primary"><i class="fa-solid fa-rotate" aria-hidden="true"></i> 生成 / 重新生成</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/static/js/growth-timeline.js"></script>
+</body>
+</html>

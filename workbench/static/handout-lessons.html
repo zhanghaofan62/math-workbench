@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<link rel="stylesheet" href="/static/css/local-base.css">
+<script src="/static/js/local-math.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>讲义记录 · 模块六</title>
+<link rel="icon" type="image/svg+xml" href="/static/workbench-symbol.svg">
+
+
+<link rel="stylesheet" href="/static/css/handout-mobile.css">
+<style>
+  :root { --brand: #8B5CF6; --brand-deep: #6D28D9; }
+  body { background: #F8F6FF; font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+  .brand-bg { background: var(--brand); }
+  .field { border: 1px solid #E2E8F0; border-radius: .5rem; padding: .45rem .7rem; font-size: .85rem; }
+  .field:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px rgba(139,92,246,.12); }
+</style>
+</head>
+<body class="min-h-screen">
+<header class="brand-bg text-white">
+  <div class="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <i class="fas fa-book-open"></i>
+      <div>
+        <h1 class="text-base font-semibold">讲义记录</h1>
+        <p class="text-xs text-violet-100">所有生成过的讲义，按时间倒序</p>
+      </div>
+    </div>
+    <nav class="flex items-center gap-2 text-sm">
+      <a href="/handout-home" class="px-3 py-1.5 rounded-md bg-white/15 hover:bg-white/25">模块六 首页</a>
+      <a href="/handout-library" class="px-3 py-1.5 rounded-md bg-white/15 hover:bg-white/25">讲义库</a>
+      <a href="/" class="px-3 py-1.5 rounded-md bg-white/10 hover:bg-white/20">题库首页</a>
+    </nav>
+  </div>
+</header>
+
+<main class="max-w-6xl mx-auto px-6 py-5">
+  <div class="bg-white rounded-lg shadow-sm p-4 mb-4 flex flex-wrap items-center gap-3 text-sm">
+    <label class="text-xs text-slate-500">学生</label>
+    <select id="studentFilter" class="field"><option value="">全部</option></select>
+    <input id="keyword" class="field w-64" placeholder="搜索主题 / 知识点，例如 相似">
+    <span id="summary" class="text-xs text-slate-400"></span>
+  </div>
+
+  <div class="bg-white rounded-lg shadow-sm overflow-hidden">
+    <table class="w-full text-sm">
+      <thead class="bg-slate-50 text-slate-500">
+        <tr>
+          <th class="text-left px-4 py-2 font-medium whitespace-nowrap">学生</th>
+          <th class="text-left px-3 py-2 font-medium">主题</th>
+          <th class="px-3 py-2 font-medium whitespace-nowrap">日期</th>
+          <th class="px-3 py-2 font-medium whitespace-nowrap">页数</th>
+          <th class="px-3 py-2 font-medium whitespace-nowrap">状态</th>
+          <th class="px-3 py-2 font-medium whitespace-nowrap">导出</th>
+          <th class="px-3 py-2 font-medium whitespace-nowrap">操作</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+</main>
+
+<script>
+let LESSONS = [];
+
+function esc(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+// 状态列只显示中文，未知状态原样兜底
+const STATUS_LABELS = { rendered: '已生成', rendering: '重排中', draft: '草稿', published: '已发布', failed: '生成失败' };
+function statusLabel(status) { return STATUS_LABELS[status] || String(status || ''); }
+
+function render() {
+  const student = document.getElementById('studentFilter').value;
+  const keyword = document.getElementById('keyword').value.trim();
+  const rows = LESSONS.filter(item =>
+    (!student || String(item.student_id) === student) &&
+    (!keyword || (item.title || '').includes(keyword)
+      || (item.student_name === '匿名' ? '未指定学生' : (item.student_name || '')).includes(keyword)));
+
+  document.getElementById('rows').innerHTML = rows.length ? rows.map(item =>
+    '<tr class="border-t border-slate-100 hover:bg-slate-50/60">' +
+      '<td class="px-4 py-2 text-slate-800 whitespace-nowrap">' + esc(item.student_name === '匿名' ? '未指定学生' : item.student_name) +
+        '<div class="text-[11px] text-slate-400">' + esc(item.grade || '') + '</div></td>' +
+      '<td class="px-3 py-2 text-slate-700">' + esc(item.title) + '</td>' +
+      '<td class="px-3 py-2 text-center text-slate-500 whitespace-nowrap">' + esc(item.lesson_date) + '</td>' +
+      '<td class="px-3 py-2 text-center text-slate-500">' + (item.page_count || 0) + '</td>' +
+      '<td class="px-3 py-2 text-center">' +
+        '<span class="text-[11px] px-1.5 py-0.5 rounded bg-violet-50 text-violet-700">' + esc(statusLabel(item.status)) + '</span>' +
+      '</td>' +
+      '<td class="px-3 py-2 text-center text-xs whitespace-nowrap">' +
+        '<a class="text-violet-700 hover:underline mr-2" title="去备课台选学生后导出" href="/handout-prep?lesson=' + item.id + '">选学生导出</a>' +
+        '<a class="text-slate-600 hover:underline" title="学生版 Word + PDF 打包 zip" href="/api/handout/lessons/' + item.id + '/package"><i class="fas fa-file-zipper mr-1"></i>打包</a>' +
+      '</td>' +
+      '<td class="px-3 py-2 text-center text-xs whitespace-nowrap">' +
+        '<a class="text-violet-700 hover:underline mr-2" href="/handout-prep?lesson=' + item.id + '">备课</a>' +
+        (item.student_id ? '<a class="text-slate-600 hover:underline mr-2" href="/handout-student?student=' + item.student_id + '">档案</a>' : '') +
+        '<button type="button" class="text-red-600 hover:underline" data-delete="' + item.id + '">删除</button>' +
+      '</td>' +
+    '</tr>').join('') : '<tr><td colspan="7" class="px-4 py-6 text-center text-slate-400">没有匹配的讲义</td></tr>';
+
+  document.getElementById('rows').querySelectorAll('[data-delete]').forEach(function (button) {
+    button.addEventListener('click', function () { removeLesson(Number(button.dataset.delete)); });
+  });
+
+  document.getElementById('summary').textContent =
+    '显示 ' + rows.length + ' / ' + LESSONS.length + ' 份';
+}
+
+async function removeLesson(id) {
+  const item = LESSONS.find(function (row) { return row.id === id; });
+  const label = item ? (item.student_name + ' · ' + item.title) : ('讲义 #' + id);
+  if (!confirm('彻底删除「' + label + '」？\n\n会一并删除：讲义记录、课堂笔记、以及生成出来的 Word / PDF 产物目录。\n删除后无法恢复。')) return;
+  const response = await fetch('/api/handout/lessons/' + id, {
+    method: 'DELETE',
+    headers: { 'X-Local-Token': window.__localToken || '' },
+  });
+  const data = await response.json().catch(function () { return {}; });
+  if (!response.ok) {
+    alert('删除失败：' + (data.detail || response.status));
+    return;
+  }
+  LESSONS = LESSONS.filter(function (row) { return row.id !== id; });
+  render();
+  document.getElementById('summary').textContent = '已彻底删除「' + label + '」' +
+    (data.files_removed ? '，清理产物文件 ' + data.files_removed + ' 个' : '') +
+    (data.notes_deleted ? '，删除课堂笔记 ' + data.notes_deleted + ' 条' : '') + '。';
+}
+
+(async function init() {
+  const data = await (await fetch('/api/handout/lessons?limit=200')).json();
+  LESSONS = data.items || [];
+  const students = [];
+  LESSONS.forEach(item => {
+    if (item.student_id && !students.some(s => s.id === item.student_id)) {
+      students.push({ id: item.student_id, name: item.student_name });
+    }
+  });
+  const select = document.getElementById('studentFilter');
+  students.forEach(item => {
+    const option = document.createElement('option');
+    option.value = item.id;
+    option.textContent = item.name;
+    select.appendChild(option);
+  });
+  select.addEventListener('change', render);
+  document.getElementById('keyword').addEventListener('input', render);
+  render();
+})();
+</script>
+</body>
+</html>

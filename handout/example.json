@@ -1,0 +1,8 @@
+{
+  "title": "点阵设计：从小图到算式",
+  "questions": [
+    {"kind": "single_choice", "prompt": "给纸片上的 3 行圆点每行补 2 个。一共补了几个圆点？\\begin{choices}\\item 5\\item 6\\item 8\\end{choices}", "answer": "B", "explanation": "每行补相同的数量，所以共补 3 × 2 = 6 个。"},
+    {"kind": "fill_in_blank", "prompt": "一条点带原有 9 个圆点，去掉两端各 1 个，中间还剩 \\fillin 个。", "answer": "7"},
+    {"kind": "detailed_answer", "prompt": "用 16 枚小圆贴排成一个实心正方形。沿外边缘贴一圈蓝色，内部仍为白色。白色与蓝色各有几枚？写出你的计数方法。", "answer": "白色 4 枚，蓝色 12 枚。", "explanation": "方阵边长为 4。去掉最外圈后边长为 2，因此内部有 2 × 2 = 4 枚，外圈有 16 − 4 = 12 枚。"}
+  ]
+}

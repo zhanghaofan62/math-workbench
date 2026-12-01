@@ -1,0 +1,921 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<link rel="stylesheet" href="/static/css/local-base.css">
+<script src="/static/js/local-math.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>作业上传</title>
+<style>
+  :root { --line:#e2e5ee; --muted:#6b7280; --brand:#7c3aed; --bg:#f6f4ff; --ink:#111827;
+          --ok:#067647; --okbg:#ecfdf5; --okline:#a7f3d0; --warn:#b54708; --warnbg:#fffaeb; --warnline:#fedf89;
+          --err:#b42318; --errbg:#fef3f2; --errline:#fecdca; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:"Microsoft YaHei","Noto Sans SC",system-ui,sans-serif; }
+  .head { padding:18px 16px 14px; background:#fff; border-bottom:1px solid var(--line); }
+  .head h1 { margin:0 0 6px; font-size:17px; line-height:1.4; }
+  .head p { margin:0; font-size:12.5px; color:var(--muted); line-height:1.7; }
+  .wrap { padding:12px 12px 30px; display:grid; gap:10px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:12px 13px; }
+  .card-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .card-head b { font-size:14px; }
+  .card-head span { font-size:11.5px; color:var(--muted); }
+  .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; border:1px solid #d0d5dd; background:#f9fafb; color:#475467; }
+  .badge.done { color:var(--ok); border-color:var(--okline); background:var(--okbg); }
+  .badge.run { color:var(--brand); border-color:#ddd6fe; background:#f5f3ff; }
+  .badge.err { color:var(--err); border-color:var(--errline); background:var(--errbg); }
+  .btn { display:flex; align-items:center; justify-content:center; gap:6px; width:100%; min-height:46px; margin-top:10px;
+         border:1px solid var(--brand); border-radius:12px; background:var(--brand); color:#fff; font:inherit; font-size:15px; }
+  .btn.ghost { background:#fff; color:var(--brand); border-color:#ddd6fe; }
+  .btn.small { min-height:38px; font-size:13.5px; margin-top:8px; }
+  .btn:disabled { opacity:.5; }
+  .btn-row { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .hint { margin-top:8px; font-size:11.5px; color:var(--muted); line-height:1.65; }
+  .msg { margin-top:8px; font-size:12.5px; line-height:1.7; padding:9px 11px; border-radius:10px; }
+  .msg.ok { color:var(--ok); background:var(--okbg); border:1px solid var(--okline); }
+  .msg.warn { color:var(--warn); background:var(--warnbg); border:1px solid var(--warnline); }
+  .msg.err { color:var(--err); background:var(--errbg); border:1px solid var(--errline); }
+  .msg.run { color:var(--brand); background:#f5f3ff; border:1px solid #ddd6fe; }
+  .queue, .shotlist { display:grid; gap:8px; margin-top:10px; }
+  .day-list { display:grid; gap:6px; margin-top:10px; }
+  .day-row { display:grid; grid-template-columns:auto 1fr auto; gap:8px; align-items:center; width:100%;
+             border:1px solid var(--line); border-radius:11px; background:#fcfcff; padding:8px 10px;
+             font:inherit; text-align:left; color:var(--ink); }
+  .day-row.active { border-color:#c4b5fd; background:#f5f3ff; box-shadow:0 0 0 1px #ddd6fe inset; }
+  .day-row .day-name { font-weight:700; font-size:13px; color:var(--brand); white-space:nowrap; }
+  .day-row .day-range { font-size:12px; color:var(--muted); }
+  .group-head { margin:14px 0 2px; padding-top:10px; border-top:1px dashed #ddd6fe; font-size:12.5px; font-weight:700; color:var(--brand); }
+  .group-head:first-child { margin-top:2px; padding-top:0; border-top:0; }
+  .shot { display:grid; grid-template-columns:56px 1fr auto; gap:10px; align-items:center;
+          border:1px solid var(--line); border-radius:12px; padding:8px; background:#fcfcff; }
+  .shot img { width:56px; height:74px; object-fit:cover; border-radius:8px; background:#eef; display:block; }
+  .shot .meta { min-width:0; }
+  .shot .meta b { display:block; font-size:13px; }
+  .shot .meta span { display:block; font-size:11.5px; color:var(--muted); line-height:1.6; margin-top:2px; }
+  .shot .meta span.err { color:var(--err); }
+  .x { border:1px solid var(--line); background:#fff; color:var(--muted); border-radius:9px; min-width:38px; min-height:34px; font:inherit; font-size:12.5px; }
+  .empty { padding:26px 18px; text-align:center; color:var(--muted); font-size:13px; line-height:1.8; }
+  .done-all { text-align:center; padding:14px 12px; }
+  .done-all b { display:block; font-size:15px; margin-bottom:4px; }
+  .spinner { display:inline-block; width:13px; height:13px; border:2px solid #ddd6fe; border-top-color:var(--brand);
+             border-radius:50%; animation:spin .8s linear infinite; vertical-align:-2px; margin-right:5px; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  /* ── 硬币按钮 / 我的奖品 / 提示框（2026-11-30）────────────
+     类名统一 cz- 前缀：本页已有 .head / .card / .msg / .hint，
+     奖品面板绝不能和它们重名。 */
+  .head { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+  .head-main { min-width:0; }
+  .coin-pill { flex:0 0 auto; display:flex; align-items:center; gap:5px;
+               border:1px solid #f0cd77; border-radius:999px; padding:5px 11px 5px 7px;
+               background:linear-gradient(180deg,#fffaf0,#ffeec4); color:#7a4d00;
+               font:inherit; font-weight:800; font-size:13px; cursor:pointer;
+               box-shadow:0 2px 0 #e8c169; }
+  .coin-pill:active { transform:translateY(1px); box-shadow:0 1px 0 #e8c169; }
+  .coin-pill small { font-weight:700; color:#a3701b; font-size:11px; }
+  .cz-coin { width:19px; height:19px; flex:0 0 auto; display:block; }
+
+  .cz-mask { position:fixed; inset:0; z-index:60; background:rgba(14,18,28,.55);
+             display:flex; align-items:flex-end; justify-content:center; }
+  .cz-mask[hidden] { display:none !important; }
+  .cz-sheet { position:relative; width:min(540px,100%); max-height:94vh; display:flex; flex-direction:column;
+              background:radial-gradient(700px 320px at 50% -120px,#fff2cf 0%,rgba(255,242,207,0) 70%),
+                         linear-gradient(180deg,#fffdf8 0%,#fffdfb 40%,#fff 100%);
+              border-radius:18px 18px 0 0; box-shadow:0 -10px 40px rgba(0,0,0,.28); }
+  .cz-sheet-head { display:flex; align-items:flex-start; justify-content:space-between; gap:10px;
+                   padding:16px 16px 8px; }
+  .cz-sheet-head h2 { margin:0; font-size:20px; letter-spacing:.02em; }
+  .cz-sheet-head p { margin:3px 0 0; font-size:11.5px; color:var(--muted); line-height:1.6; }
+  .cz-balance { display:flex; align-items:center; gap:6px; padding:6px 12px 6px 9px; border-radius:999px;
+                border:1.5px solid #f0cd77; background:linear-gradient(180deg,#fff9e8,#ffe9b5);
+                box-shadow:0 2px 0 #e8c169; font-weight:900; font-size:18px; color:#7a4d00; }
+  .cz-balance .cz-coin { width:22px; height:22px; }
+  .cz-close { flex:0 0 auto; border:0; background:transparent; color:#8b93a5; font-size:18px;
+              padding:2px 4px; cursor:pointer; line-height:1; }
+  .cz-body { flex:1 1 auto; overflow-y:auto; overscroll-behavior:contain; padding:0 16px 6px; }
+  .cz-foot { margin:0; padding:10px 16px max(14px,env(safe-area-inset-bottom));
+             font-size:11.5px; color:#9aa0ad; text-align:center; line-height:1.7; }
+  .cz-empty { padding:26px 14px; text-align:center; color:var(--muted); font-size:13px; line-height:1.8; }
+
+  .cz-sec { margin-top:14px; }
+  .cz-sec-head { display:flex; align-items:flex-end; justify-content:space-between; gap:8px; margin:0 2px 8px; }
+  .cz-sec-head b { font-size:15px; }
+  .cz-sec-head span { font-size:11.5px; color:var(--muted); }
+  .cz-sec-head span b { font-size:12.5px; color:#b9821f; }
+
+  .cz-hero { position:relative; border-radius:14px; overflow:hidden; border:1px solid #ecdfc2;
+             background:#0d1524; box-shadow:0 8px 20px rgba(30,25,10,.12); }
+  .cz-hero img { width:100%; display:block; aspect-ratio:16/8.2; object-fit:cover; object-position:center 42%; }
+  .cz-hero.wide img { aspect-ratio:3.05/1; object-position:center 55%; }
+  .cz-hero.locked img { filter:grayscale(1) brightness(.62) contrast(1.05); }
+  .cz-hero::after { content:""; position:absolute; inset:auto 0 0 0; height:58%; pointer-events:none;
+                    background:linear-gradient(180deg,rgba(6,10,20,0),rgba(6,10,20,.82)); }
+  .cz-hero-badge { position:absolute; top:9px; right:9px; z-index:2; padding:4px 9px; border-radius:999px;
+                   font-size:11px; font-weight:800; background:rgba(8,12,22,.62); color:#ffe6a8;
+                   border:1px solid rgba(255,224,150,.45); }
+  .cz-hero.done .cz-hero-badge { background:linear-gradient(180deg,#ffe08a,#f2b93c);
+                                 color:#5b3a00; border-color:#e0a92f; }
+  .cz-hero-cap { position:absolute; left:12px; right:12px; bottom:10px; z-index:2; color:#fff; }
+  .cz-hero-cap b { display:block; font-size:14.5px; letter-spacing:.03em; }
+  .cz-hero-cap small { display:block; margin-top:2px; font-size:11px; color:#f3e6c6; line-height:1.6; }
+
+  .cz-grid { display:grid; gap:8px; margin-top:10px; }
+  .cz-g4 { grid-template-columns:repeat(4,1fr); }
+  .cz-g3 { grid-template-columns:repeat(3,1fr); }
+  .cz-card { position:relative; display:block; width:100%; border:1px solid var(--line); background:#fff;
+             border-radius:12px; padding:4px 4px 3px; text-align:center; font:inherit; color:var(--ink);
+             box-shadow:0 1px 2px rgba(27,35,51,.05); cursor:pointer; }
+  .cz-card:active { transform:scale(.97); }
+  .cz-card[disabled] { cursor:default; }
+  .cz-art { position:relative; display:block; aspect-ratio:4/3; border-radius:8px; overflow:hidden; background:#e9ecf5; }
+  .cz-g3 .cz-art { aspect-ratio:1/1; }
+  .cz-art img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+  .cz-art .cz-base { filter:grayscale(1) brightness(.7) contrast(.92); }
+  .cz-lock { position:absolute; inset:0; display:grid; place-items:center; }
+  .cz-lock::after { content:"?"; width:22px; height:22px; border-radius:50%; display:grid; place-items:center;
+                    background:rgba(20,24,34,.5); color:#e8e4f5; font-size:12px; font-weight:900;
+                    border:1px solid rgba(255,255,255,.28); }
+  .cz-seal { position:absolute; left:5px; top:5px; width:18px; height:18px; border-radius:50%;
+             background:#0e9f6e; color:#fff; font-size:11px; font-weight:900; display:grid; place-items:center; }
+  .cz-name { display:block; margin-top:3px; font-size:10.5px; color:#3d4351; font-weight:700; }
+  .cz-g3 .cz-name { font-size:11.5px; }
+  .cz-dots { display:flex; gap:2px; margin:3px 2px 2px; }
+  .cz-dots i { flex:1; height:3px; border-radius:2px; background:#e6e8f0; }
+  .cz-dots i.on { background:#f2b93c; box-shadow:0 0 4px rgba(242,185,60,.55); }
+  .cz-card.full { border-color:#efc250; background:linear-gradient(180deg,#fffdf5,#fff8e6); }
+  .cz-card.full .cz-name { color:#7a4d00; }
+  .cz-redeem { display:block; margin:3px 0 1px; padding:3px 0 4px; border-radius:7px;
+               background:linear-gradient(180deg,#ffd76e,#efb32f); color:#5b3a00; font-size:10.5px;
+               font-weight:900; letter-spacing:.06em; box-shadow:0 1.5px 0 #c9932a; }
+  .cz-g3 .cz-redeem { font-size:11.5px; padding:4px 0; }
+  .cz-done { display:block; margin:3px 0 1px; padding:3px 0 4px; border-radius:7px;
+             background:#e8f6ee; color:#067647; font-size:10.5px; font-weight:900; }
+  .cz-hint { margin:9px 2px 0; font-size:11px; color:var(--muted); line-height:1.75; }
+  .cz-hint b { color:#b9821f; }
+
+  .cz-confirm { position:fixed; inset:0; z-index:70; background:rgba(14,18,28,.5);
+                display:grid; place-items:center; padding:20px; }
+  .cz-confirm[hidden] { display:none !important; }
+  .cz-confirm-box { width:min(340px,100%); background:#fff; border-radius:16px; padding:20px 18px 14px;
+                    box-shadow:0 18px 44px rgba(0,0,0,.3); }
+  .cz-confirm-box b { display:block; font-size:15.5px; line-height:1.5; }
+  .cz-confirm-box p { margin:7px 0 0; font-size:12.5px; color:var(--muted); line-height:1.7; }
+  .cz-confirm-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:16px; }
+  .cz-confirm-actions button { min-height:42px; border-radius:11px; font:inherit; font-size:14px;
+                               font-weight:700; cursor:pointer; }
+  .cz-confirm-actions #czConfirmCancel { border:1px solid var(--line); background:#fff; color:#475467; }
+  .cz-confirm-actions #czConfirmOk { border:1px solid #d9a733; background:linear-gradient(180deg,#ffd76e,#efb32f);
+                                     color:#5b3a00; }
+
+  .cz-toast { position:fixed; left:50%; top:14px; z-index:80; transform:translateX(-50%) translateY(-16px);
+              display:flex; align-items:center; gap:10px; width:max-content; max-width:92vw;
+              padding:11px 16px 11px 12px;
+              border-radius:14px; background:linear-gradient(180deg,#fffdf6,#fff3d4);
+              border:1.5px solid #f0c75e; box-shadow:0 12px 30px rgba(80,55,0,.22);
+              opacity:0; pointer-events:none; transition:opacity .25s, transform .25s; }
+  .cz-toast[hidden] { display:none !important; }
+  .cz-toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+  .cz-toast .cz-coin { width:32px; height:32px; flex:0 0 auto; }
+  /* 手机 390 宽下原来的 white-space:nowrap 会把「怎么用」那半句截掉，
+     改成按宽度换行（老师要求提示里必须写清硬币怎么用）。 */
+  .cz-toast b { display:block; font-size:14px; line-height:1.45; }
+  .cz-toast span { display:block; font-size:11.5px; color:#8a6a20; margin-top:2px; line-height:1.5; }
+  .cz-toast > div { min-width:0; }
+  .cz-toast-num { font-size:19px; font-weight:900; color:#c1801a; margin-left:2px; flex:0 0 auto; }
+</style>
+</head>
+<body>
+<div class="head">
+  <div class="head-main">
+    <h1 id="title">作业上传</h1>
+    <p id="subtitle">正在读取作业信息…</p>
+  </div>
+  <button class="coin-pill" id="coinPill" type="button" hidden title="我的奖品">
+    <svg class="cz-coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#f7c85a" stroke="#c28f24" stroke-width="1.6"/><path d="M12 6.2l1.7 3.5 3.8.5-2.8 2.6.7 3.8-3.4-1.9-3.4 1.9.7-3.8-2.8-2.6 3.8-.5z" fill="#fff6d8"/></svg>
+    <b id="coinCount">0</b><small>奖品</small>
+  </button>
+</div>
+<div class="wrap" id="app"></div>
+
+<div class="cz-mask" id="czMask" hidden>
+  <div class="cz-sheet" role="dialog" aria-modal="true" aria-label="我的奖品">
+    <div class="cz-sheet-head">
+      <div>
+        <h2>我的奖品</h2>
+        <p>作业上传、每日闯关、圣谱召唤师，完成都能拿到硬币</p>
+      </div>
+      <div class="cz-balance">
+        <svg class="cz-coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#f7c85a" stroke="#c28f24" stroke-width="1.6"/><path d="M12 6.2l1.7 3.5 3.8.5-2.8 2.6.7 3.8-3.4-1.9-3.4 1.9.7-3.8-2.8-2.6 3.8-.5z" fill="#fff6d8"/></svg>
+        <span id="czCoins">0</span>
+      </div>
+      <button class="cz-close" id="czClose" type="button" aria-label="关闭">✕</button>
+    </div>
+    <div class="cz-body" id="czBody"></div>
+    <p class="cz-foot">硬币和点亮进度都记录在你的名下，换设备打开也不会丢。</p>
+  </div>
+</div>
+
+<div class="cz-confirm" id="czConfirm" hidden>
+  <div class="cz-confirm-box">
+    <b id="czConfirmTitle"></b>
+    <p id="czConfirmText"></p>
+    <div class="cz-confirm-actions">
+      <button type="button" id="czConfirmCancel">再想想</button>
+      <button type="button" id="czConfirmOk">确定</button>
+    </div>
+  </div>
+</div>
+
+<div class="cz-toast" id="czToast" hidden>
+  <svg class="cz-coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#f7c85a" stroke="#c28f24" stroke-width="1.6"/><path d="M12 6.2l1.7 3.5 3.8.5-2.8 2.6.7 3.8-3.4-1.9-3.4 1.9.7-3.8-2.8-2.6 3.8-.5z" fill="#fff6d8"/></svg>
+  <div><b id="czToastTitle"></b><span id="czToastText"></span></div>
+  <span class="cz-toast-num" id="czToastNum"></span>
+</div>
+
+<input type="file" id="picker" accept="image/*" multiple hidden>
+<input type="file" id="camera" accept="image/*" capture="environment" hidden>
+
+<script>
+const token = new URLSearchParams(location.search).get('t') || '';
+const MAX_PHOTOS = 15;
+// 单次请求最多 15 张（后端 upload-batch 的硬上限）；分天作业总量可以更多，分几批传。
+const BATCH_LIMIT = 15;
+const state = { info: null, queue: [], busy: false, poll: null, polls: 0, notice: '', day: 0 };
+const $ = (id) => document.getElementById(id);
+
+function apiError(payload, fallback) {
+  const detail = payload && payload.detail;
+  if (typeof detail === 'string' && detail) return detail;
+  if (detail && typeof detail === 'object' && detail.message) return String(detail.message);
+  return fallback;
+}
+
+function esc(value) {
+  return String(value == null ? '' : value).replace(/[&<>"']/g, (ch) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+}
+
+function questionLabel(numbers) {
+  const list = (numbers || []).map(Number).filter((n) => n > 0);
+  if (!list.length) return '';
+  return '第 ' + list.join('、') + ' 题';
+}
+
+function totalUploaded() {
+  const upload = state.info && state.info.upload;
+  return upload && upload.photos ? upload.photos.length : 0;
+}
+
+/* ---------------- 分天上传 ---------------- */
+function uploadState() {
+  return (state.info && state.info.upload) || {};
+}
+
+function dayPlan() {
+  const days = uploadState().days;
+  return Array.isArray(days) ? days : [];
+}
+
+function photoLimit() {
+  return Number(uploadState().photo_limit || (state.info && state.info.photo_limit) || MAX_PHOTOS);
+}
+
+function rangeLabel(row) {
+  const from = Number(row && row.from) || 0;
+  const to = Number(row && row.to) || 0;
+  return to > from ? from + '–' + to : String(from);
+}
+
+/* 这次要传第几天：优先学生自己点的那一天，否则跟着后端给的 next_day（第一个还没传的天）。 */
+function activeDay() {
+  const plan = dayPlan();
+  if (!plan.length) return null;
+  const wanted = Number(state.day || 0);
+  const picked = plan.find((row) => Number(row.day) === wanted);
+  if (picked) return picked;
+  const next = plan.find((row) => Number(row.day) === Number(uploadState().next_day || 0));
+  return next || plan[plan.length - 1];
+}
+
+async function loadInfo(showLoading) {
+  if (!token) { $('subtitle').textContent = '链接不完整，请让老师重新发一次。'; return; }
+  try {
+    const response = await fetch('/api/cloud/game/written/upload/' + encodeURIComponent(token), {cache: 'no-store'});
+    if (!response.ok) throw new Error('链接无效或作业已删除');
+    state.info = await response.json();
+    render();
+    // 硬币在落盘时就发了（2026-12-01 起不再等 AI 认全），uploadQueue 传完会直接
+    // 拉一次奖品并弹提示。这里只在「整份认全」状态变化或还没拉过时补一次，
+    // 让识别轮询（2.5 秒）不会连打奖品接口。
+    const complete = !!(state.info && state.info.upload && state.info.upload.complete);
+    if (complete !== coinUi.lastComplete || !coinUi.rewards) {
+      coinUi.lastComplete = complete;
+      refreshRewards();
+    }
+  } catch (error) {
+    $('subtitle').textContent = error.message;
+    $('app').innerHTML = '<div class="card empty">这个上传链接已经失效，请联系老师重新生成。</div>';
+  }
+}
+
+/* ---------------- 渲染 ---------------- */
+
+function render() {
+  const info = state.info;
+  if (!info) return;
+  const upload = info.upload || {};
+  const photos = upload.photos || [];
+  const analysis = upload.analysis || {};
+  const questionTotal = Number(upload.question_total || info.question_count || 0);
+  const plan = dayPlan();
+  const split = plan.length > 1;
+  if (!split) state.day = 0;
+  const active = activeDay();
+  const limit = photoLimit();
+
+  $('title').textContent = info.title || '作业上传';
+  const analysisRunning = analysis.status === 'running' || analysis.status === 'pending' || upload.analysis_running;
+  const bits = [];
+  if (Number(info.estimated_minutes || 0) > 0) bits.push('预计用时 ' + Number(info.estimated_minutes) + ' 分钟');
+  bits.push('共 ' + (questionTotal || '?') + ' 题');
+  if (split) bits.push('分 ' + plan.length + ' 天完成');
+  if (photos.length) bits.push('已传 ' + photos.length + ' 张');
+  if (analysisRunning) bits.push('AI 正在认题…');
+  const nextTip = split && active && !upload.complete ? ' · 这次传第 ' + active.day + ' 天（第 ' + rangeLabel(active) + ' 题）' : '';
+  $('subtitle').textContent = bits.join(' · ') + nextTip + (split ? '' : ' · 可以一次把所有照片传上来，顺序不用管');
+
+  const parts = [];
+
+  // ① 分天作业：先让学生看清「分几天、每天第几题、哪天还没传」
+  if (split) {
+    parts.push(renderSplitCard(upload, active));
+  }
+
+  // ② 状态：AI 认题结果 / 漏题 / 重复
+  if (photos.length) {
+    parts.push(renderStatusCard(upload));
+  }
+
+  // ③ 待上传队列
+  if (state.queue.length) {
+    const scope = split && active
+      ? `第 ${active.day} 天 · 第 ${rangeLabel(active)} 题`
+      : '点「上传全部」后自动识别每张对应哪几题';
+    parts.push(`<div class="card">
+      <div class="card-head"><b>准备上传 ${state.queue.length} 张</b><span>${esc(scope)}</span></div>
+      <div class="queue">${state.queue.map((item, index) => `
+        <div class="shot">
+          <img src="${esc(item.preview)}" alt="待上传${index + 1}">
+          <div class="meta"><b>第 ${index + 1} 张</b><span>还没上传</span></div>
+          <button class="x" type="button" data-queue-remove="${index}">移除</button>
+        </div>`).join('')}</div>
+      <button class="btn" type="button" id="uploadAll" ${state.busy ? 'disabled' : ''}>${state.busy ? '正在上传…' : '上传全部（' + state.queue.length + ' 张）'}</button>
+      <div class="hint">${state.busy ? '照片较大的话要十几秒，请不要关页面。' : (split && active ? '只上传第 ' + active.day + ' 天写的这几页；系统会在这几天的题号里认每张是哪几题。' : '照片顺序可以是乱的：系统会逐张识别里面是哪几题。')}</div>
+      ${state.notice ? `<div class="msg ${state.busy ? 'run' : 'warn'}">${esc(state.notice)}</div>` : ''}
+    </div>`);
+  }
+
+  // ④ 上传入口
+  const canAdd = photos.length + state.queue.length < limit && state.queue.length < BATCH_LIMIT;
+  const uploadTitle = split && active ? '上传第 ' + active.day + ' 天的照片' : '上传作答照片';
+  const uploadHint = split && active
+    ? '拍第 ' + active.day + ' 天写的这几页（第 ' + rangeLabel(active) + ' 题）。一天可以分两次传：先传写完的，剩下的写完再回来补。'
+    : '可以一次选多张（相册/文件），也可以一张一张拍，攒够了一次上传；顺序不用管，系统会认每张是哪几题。';
+  parts.push(`<div class="card">
+    <div class="card-head"><b>${esc(uploadTitle)}</b><span>最多 ${limit} 张 · 已传 ${photos.length} 张</span></div>
+    <div class="btn-row">
+      <button class="btn" type="button" id="pickBtn" ${canAdd ? '' : 'disabled'}>选择照片</button>
+      <button class="btn ghost" type="button" id="cameraBtn" ${canAdd ? '' : 'disabled'}>拍照添加</button>
+    </div>
+    ${canAdd ? '<div class="hint">' + esc(uploadHint) + '</div>'
+             : '<div class="hint">' + (state.queue.length >= BATCH_LIMIT ? '一次最多传 ' + BATCH_LIMIT + ' 张，先把这批传上去再继续选。' : '已经到 ' + limit + ' 张上限了，删掉不要的再补。') + '</div>'}
+  </div>`);
+
+  // ⑤ 已上传照片：分天作业按天分组，老师/学生一眼看出哪天已经传了
+  if (photos.length) {
+    const groups = split
+      ? plan.map((row) => ({ row, items: photos.filter((photo) => Number(photo.day) === Number(row.day)) }))
+      : [{ row: null, items: photos }];
+    const orderedGroups = groups.filter((group) => group.items.length);
+    const list = orderedGroups.map((group) => {
+      const ordered = group.items.slice().sort((left, right) => {
+        const a = (left.questions || [])[0] || 9999;
+        const b = (right.questions || [])[0] || 9999;
+        return a - b || left.index - right.index;
+      });
+      const head = group.row
+        ? `<div class="group-head">第 ${group.row.day} 天 · 第 ${rangeLabel(group.row)} 题（已传 ${ordered.length} 张${group.row.complete ? '，这天拍全了' : ''}）</div>`
+        : '';
+      return head + ordered.map((photo) => {
+        const nums = photo.questions || [];
+        const duplicates = upload.duplicates || {};
+        const dup = nums.filter((n) => (duplicates[String(n)] || []).length > 1 && (duplicates[String(n)] || [])[0] !== photo.index);
+        let detail;
+        if (photo.match_status === 'failed') detail = '<span class="err">这张没认出来，老师会人工核对</span>';
+        else if (!nums.length) detail = '<span class="err">没认出题号，老师会人工核对</span>';
+        else {
+          detail = '这里的题：' + esc(questionLabel(nums));
+          if (dup.length) detail += '（' + esc(questionLabel(dup)) + ' 在别的照片里也有）';
+        }
+        return `<div class="shot">
+          <img src="${esc(photo.url)}" alt="照片${photo.index}" loading="lazy">
+          <div class="meta"><b>照片 ${photo.index}${photo.day ? ' · 第 ' + photo.day + ' 天' : ''}</b><span>${detail}</span></div>
+          <button class="x" type="button" data-photo-remove="${photo.index}" title="删掉这张">删除</button>
+        </div>`;
+      }).join('');
+    }).join('');
+    parts.push(`<div class="card">
+      <div class="card-head"><b>已上传 ${photos.length} 张</b><span>${analysisRunning ? 'AI 识别中…' : '按题号排好了'}</span></div>
+      <div class="shotlist">${list}</div>
+      ${analysis.status === 'failed' || analysis.status === 'partial'
+        ? `<button class="btn ghost small" type="button" id="retryAnalyze">重新识别</button>
+           <div class="hint">${esc(analysis.error || '有照片没识别成功，可以点重新识别。')}</div>`
+        : ''}
+    </div>`);
+  }
+
+  // ⑥ 旧版逐页上传的提交
+  if ((upload.mode === 'pages') && (upload.pages || []).length) {
+    const pages = upload.pages || [];
+    parts.push(`<div class="card">
+      <div class="card-head"><b>之前逐页上传的 ${pages.length} 页</b><span>已保留</span></div>
+      <div class="hint">现在可以一次把剩下的照片传上来；新传的照片会和旧的页一起给老师。</div>
+    </div>`);
+  }
+
+  if (!photos.length && !state.queue.length && upload.mode === 'none') {
+    parts.push('<div class="card empty">选好照片点「上传全部」就行。<br>作业纸尽量拍全、拍正，光线均匀。</div>');
+  }
+
+  $('app').innerHTML = parts.join('');
+  bind();
+  syncPolling(analysisRunning);
+}
+
+/* 分天卡片：每天一行，点哪天就传哪天 */
+function renderSplitCard(upload, active) {
+  const plan = upload.days || [];
+  const rows = plan.map((row) => {
+    let badge = '待上传';
+    let cls = '';
+    if (row.complete) { badge = '已传完'; cls = 'done'; }
+    else if (row.uploaded) { badge = '还差 ' + (row.missing || []).length + ' 题'; cls = 'run'; }
+    const isActive = active && Number(active.day) === Number(row.day);
+    return `<button type="button" class="day-row${isActive ? ' active' : ''}" data-day="${row.day}">
+      <span class="day-name">第 ${row.day} 天</span>
+      <span class="day-range">第 ${rangeLabel(row)} 题 · ${row.count} 题</span>
+      <span class="badge ${cls}">${badge}</span>
+    </button>`;
+  }).join('');
+  const tip = active
+    ? `这次要传的是<b>第 ${active.day} 天</b>（第 ${rangeLabel(active)} 题）。写完哪天就传哪天，另一天没写完不用等；哪天没拍全，点那一天补拍。`
+    : '这几天的照片都传完了，不用再传。';
+  return `<div class="card">
+    <div class="card-head"><b>分 ${plan.length} 天完成</b><span>每天写完先传当天那几张</span></div>
+    <div class="day-list">${rows}</div>
+    <div class="hint">${tip}</div>
+  </div>`;
+}
+
+function renderStatusCard(upload) {
+  const analysis = upload.analysis || {};
+  const running = analysis.status === 'running' || analysis.status === 'pending' || upload.analysis_running;
+  const plan = upload.days || [];
+  const split = plan.length > 1;
+  const missing = upload.missing || [];
+  const unmatched = upload.unmatched || [];
+  const duplicates = upload.duplicates || {};
+  const covered = (upload.covered || []).length;
+  const total = Number(upload.question_total || 0);
+
+  if (running) {
+    return `<div class="card"><div class="msg run"><span class="spinner"></span>AI 正在逐张识别：哪张照片是哪几题…（十几秒，页面会自动更新）</div></div>`;
+  }
+  if (upload.complete) {
+    const title = split ? plan.length + ' 天的照片都拍全了' : '已经全部拍到了';
+    return `<div class="card done-all"><div class="msg ok"><b>${title}</b>
+      共 ${total} 题，老师会按整道题批改，你可以关掉这个页面了。</div></div>`;
+  }
+
+  let body = '';
+  if (split) {
+    const waiting = plan.filter((row) => !row.uploaded).map((row) => row.day);
+    if (waiting.length) {
+      body += `<div class="msg warn"><b>第 ${waiting.join('、')} 天的照片还没传。</b>写完那一天再回来传就行。</div>`;
+    }
+    plan.forEach((row) => {
+      const left = row.missing || [];
+      if (!row.uploaded || !left.length) return;
+      body += `<div class="msg warn">第 ${row.day} 天还差 ${left.length} 题：第 ${left.slice(0, 20).join('、')}${left.length > 20 ? '…' : ''} 题，翻到这些题再拍一张补上。</div>`;
+    });
+  } else if (missing.length) {
+    body += `<div class="msg warn"><b>还差 ${missing.length} 题没拍到：</b>第 ${missing.slice(0, 20).join('、')}${missing.length > 20 ? '…' : ''} 题。<br>
+      请翻到这些题再拍一张补上（已经传的不用重拍）。</div>`;
+  }
+  if (analysis.status === 'failed') {
+    body += `<div class="msg err">AI 这次没识别成功（${esc(analysis.error || '服务忙')}）。照片已经保存，老师会人工核对；也可以点「重新识别」再试一次。</div>`;
+  }
+  if (unmatched.length) {
+    body += `<div class="msg warn">照片 ${unmatched.join('、')} 没认出题号，老师会人工核对。</div>`;
+  }
+  const dupNumbers = Object.keys(duplicates);
+  if (dupNumbers.length) {
+    body += `<div class="msg">第 ${dupNumbers.join('、')} 题在两张照片里都出现了，批改时以先上传的那张为准。</div>`;
+  }
+  if (!body) {
+    body = `<div class="msg">已识别 ${covered}/${total} 题，还差第 ${missing.slice(0, 20).join('、') || '…'} 题。</div>`;
+  }
+  return `<div class="card">${body}</div>`;
+}
+
+function bind() {
+  const pick = $('pickBtn');
+  if (pick) pick.addEventListener('click', () => $('picker').click());
+  const camera = $('cameraBtn');
+  if (camera) camera.addEventListener('click', () => $('camera').click());
+  const uploadAll = $('uploadAll');
+  if (uploadAll) uploadAll.addEventListener('click', uploadQueue);
+  const retry = $('retryAnalyze');
+  if (retry) retry.addEventListener('click', retryAnalyze);
+  document.querySelectorAll('[data-day]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const day = Number(button.dataset.day) || 0;
+      state.day = state.day === day ? 0 : day;
+      render();
+    });
+  });
+  document.querySelectorAll('[data-queue-remove]').forEach((button) => {
+    button.addEventListener('click', () => {
+      state.queue.splice(Number(button.dataset.queueRemove), 1);
+      render();
+    });
+  });
+  document.querySelectorAll('[data-photo-remove]').forEach((button) => {
+    button.addEventListener('click', () => removePhoto(Number(button.dataset.photoRemove)));
+  });
+}
+
+/* ---------------- 选择 / 上传 ---------------- */
+
+function addFiles(files) {
+  const list = Array.from(files || []).filter((file) => file && /^image\//.test(file.type || ''));
+  if (!list.length) return;
+  const limit = photoLimit();
+  const room = Math.min(BATCH_LIMIT - state.queue.length, limit - totalUploaded() - state.queue.length);
+  if (room <= 0) {
+    state.notice = state.queue.length >= BATCH_LIMIT
+      ? '一次最多传 ' + BATCH_LIMIT + ' 张，先把这批传上去再继续选。'
+      : '已经到 ' + limit + ' 张上限了，删掉不要的再选。';
+    render();
+    return;
+  }
+  const accepted = list.slice(0, room);
+  state.notice = list.length > accepted.length
+    ? (state.queue.length + accepted.length >= BATCH_LIMIT
+        ? '一次最多传 ' + BATCH_LIMIT + ' 张，这次先收了 ' + accepted.length + ' 张，传完这批再选剩下的。'
+        : '这份作业最多 ' + limit + ' 张，这次先收了 ' + accepted.length + ' 张。')
+    : '';
+  accepted.forEach((file) => {
+    state.queue.push({ file, preview: URL.createObjectURL(file) });
+  });
+  render();
+}
+
+$('picker').addEventListener('change', (event) => {
+  addFiles(event.target.files);
+  event.target.value = '';
+});
+$('camera').addEventListener('change', (event) => {
+  addFiles(event.target.files);
+  event.target.value = '';
+});
+
+async function uploadQueue() {
+  if (state.busy || !state.queue.length) return;
+  state.busy = true;
+  render();
+  try {
+    const active = activeDay();
+    const body = new FormData();
+    body.append('token', token);
+    body.append('day', String(active ? active.day : 0));
+    let done = 0;
+    for (const item of state.queue) {
+      state.notice = '正在处理第 ' + (done + 1) + '/' + state.queue.length + ' 张照片…';
+      render();
+      const blob = await compress(item.file);
+      body.append('images', blob, 'photo.jpg');
+      done += 1;
+    }
+    state.notice = '正在上传 ' + state.queue.length + ' 张照片…';
+    render();
+    const response = await fetch('/api/cloud/game/written/upload-batch', {method: 'POST', body});
+    if (!response.ok) {
+      let body = null;
+      try { body = await response.json(); } catch (error) { /* 忽略解析失败 */ }
+      throw new Error(apiError(body, '上传失败，请重试'));
+    }
+    state.queue = [];
+    state.notice = '';
+    state.busy = false;
+    // 传完这一天就回到默认：下一次自动落到「第一个还没传的天」。
+    state.day = 0;
+    // 发币已经不在识别收尾做了（2026-12-01）：落盘即发，所以传完立刻拉一次奖品，
+    // 不用等 AI 认完才告诉学生「拿到硬币了」。
+    await refreshRewards();
+    await loadInfo();
+  } catch (error) {
+    state.busy = false;
+    state.notice = error.message;
+    render();
+  }
+}
+
+async function removePhoto(index) {
+  try {
+    const response = await fetch('/api/cloud/game/written/upload/' + encodeURIComponent(token) + '/photo/' + Number(index), {method: 'DELETE'});
+    if (!response.ok) {
+      let body = null;
+      try { body = await response.json(); } catch (error) { /* 忽略 */ }
+      throw new Error(apiError(body, '删除失败'));
+    }
+    await loadInfo();
+  } catch (error) {
+    state.notice = error.message;
+    render();
+  }
+}
+
+async function retryAnalyze() {
+  try {
+    const response = await fetch('/api/cloud/game/written/upload/' + encodeURIComponent(token) + '/analyze', {method: 'POST'});
+    if (!response.ok) {
+      let body = null;
+      try { body = await response.json(); } catch (error) { /* 忽略 */ }
+      throw new Error(apiError(body, '重新识别失败'));
+    }
+    await loadInfo();
+  } catch (error) {
+    state.notice = error.message;
+    render();
+  }
+}
+
+/* 识别中每 2.5 秒刷新一次状态 */
+function syncPolling(active) {
+  if (active && !state.poll) {
+    state.polls = 0;
+    state.poll = setInterval(() => {
+      state.polls += 1;
+      // 识别最慢也就一分钟左右；超过 2 分钟还没结束就不再轮询，避免空转
+      if (state.polls > 48) {
+        clearInterval(state.poll);
+        state.poll = null;
+        return;
+      }
+      loadInfo();
+    }, 2500);
+  } else if (!active && state.poll) {
+    clearInterval(state.poll);
+    state.poll = null;
+  }
+}
+
+/* 压缩到最长边 2000px：手机原图动辄 5-8MB，压完一张约 300-600KB */
+function compress(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('读取照片失败'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('照片无法识别'));
+      img.onload = () => {
+        const maxSide = 2000;
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob((blob) => {
+          if (!blob) { reject(new Error('照片处理失败')); return; }
+          resolve(blob);
+        }, 'image/jpeg', 0.88);
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+/* ---------------- 硬币与奖品（2026-11-30） ----------------
+   数据全部来自 /api/cloud/game/written/upload/{token}/rewards；这一块出任何问题
+   都只是奖品面板打不开，绝不影响上传与识别。 */
+const coinUi = { rewards: null, busy: false, shown: new Set(), confirmResolve: null, lastComplete: null };
+
+function coinApi(suffix) {
+  return '/api/cloud/game/written/upload/' + encodeURIComponent(token) + '/rewards' + (suffix || '');
+}
+
+async function refreshRewards() {
+  if (!token) return null;
+  try {
+    const response = await fetch(coinApi(''), {cache: 'no-store'});
+    if (!response.ok) return null;
+    coinUi.rewards = await response.json();
+    renderCoinPill();
+    if ($('czMask') && !$('czMask').hidden) renderPrizeSheet();
+    handleUnseen(coinUi.rewards.unseen || []);
+    return coinUi.rewards;
+  } catch (error) {
+    return null;
+  }
+}
+
+function renderCoinPill() {
+  const pill = $('coinPill');
+  const data = coinUi.rewards;
+  if (!pill) return;
+  if (!data || data.available === false) { pill.hidden = true; return; }
+  pill.hidden = false;
+  $('coinCount').textContent = data.coins;
+}
+
+/* 未读硬币：弹一次提示框（已展示的记在内存里，同时通知后端标记已读）
+   老师要求（2026-12-01）：**发到硬币就要主动告诉学生，还要说清怎么用** ——
+   上传完可能好几秒 AI 才收尾，学生早划走了，只在页头数字变化是不够的。 */
+function handleUnseen(list) {
+  const fresh = (list || []).filter((item) => !coinUi.shown.has(item.id));
+  if (!fresh.length) return;
+  fresh.forEach((item) => coinUi.shown.add(item.id));
+  const total = fresh.reduce((sum, item) => sum + Number(item.amount || 1), 0);
+  const written = fresh.filter((item) => item.source === 'written_upload');
+  const howto = '点右上角「奖品」把硬币投进想要的那一款，投满就能兑换';
+  if (written.length) {
+    showToast(
+      written.length > 1 ? '作业上传完成，拿到 ' + written.length + ' 枚硬币' : '今日作业上传完成，拿到 1 枚硬币',
+      '已放进「我的奖品」· ' + howto,
+      '+' + total
+    );
+  } else {
+    const labels = Array.from(new Set(fresh.map((item) => item.label)));
+    showToast('又拿到硬币啦 · ' + labels.join(' · '), '已放进「我的奖品」· ' + howto, '+' + total);
+  }
+  fetch(coinApi('/seen'), {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'})
+    .catch(() => {});
+}
+
+function showToast(title, text, num) {
+  const toast = $('czToast');
+  if (!toast) return;
+  $('czToastTitle').textContent = title || '';
+  $('czToastText').textContent = text || '';
+  $('czToastNum').textContent = num || '';
+  toast.hidden = false;
+  requestAnimationFrame(() => toast.classList.add('show'));
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(() => {
+    toast.classList.remove('show');
+    setTimeout(() => { toast.hidden = true; }, 260);
+  }, 4200);
+}
+
+function openPrizes() {
+  const mask = $('czMask');
+  if (!mask) return;
+  mask.hidden = false;
+  renderPrizeSheet();
+  refreshRewards();
+}
+
+function renderPrizeSheet() {
+  const data = coinUi.rewards;
+  const body = $('czBody');
+  if (!body) return;
+  if (!data) {
+    body.innerHTML = '<div class="cz-empty">正在读取奖品进度…</div>';
+    return;
+  }
+  if (data.available === false) {
+    body.innerHTML = '<div class="cz-empty">这份作业还没有绑定学生，暂时不能攒奖品。</div>';
+    return;
+  }
+  $('czCoins').textContent = data.coins;
+  const base = data.asset_base || '/static/coin-rewards';
+  body.innerHTML = data.prizes.map((prize) => `
+    <section class="cz-sec">
+      <div class="cz-sec-head">
+        <b>${esc(prize.name)} · ${prize.total} ${esc(prize.unit)}</b>
+        <span>已兑换 <b>${prize.redeemed}</b> / ${prize.total}</span>
+      </div>
+      <div class="cz-hero ${prize.unlocked ? 'done' : 'locked'} ${prize.key === 'train' ? 'wide' : ''}">
+        <div aria-hidden="true" style="padding:2.5rem;text-align:center;font-size:3rem;background:#475978;color:white">${prize.unlocked ? '★' : '☆'}</div>
+        <span class="cz-hero-badge">${prize.unlocked
+          ? '✨ 已集齐 · ' + (prize.key === 'police' ? '已合成' : '已连成')
+          : '🔒 还差 ' + (prize.total - prize.redeemed) + ' ' + esc(prize.unit)}</span>
+        <div class="cz-hero-cap"><b>${esc(prize.hero_title)}</b><small>${esc(prize.hero_note)}</small></div>
+      </div>
+      <div class="cz-grid ${prize.key === 'police' ? 'cz-g4' : 'cz-g3'}">
+        ${prize.parts.map((part) => prizeCardHtml(base, prize, part)).join('')}
+      </div>
+      <p class="cz-hint">每${esc(prize.unit)}要 <b>${prize.need} 枚</b>硬币：投 1 枚亮 1/${prize.need}，投满 ${prize.need} 枚就能点「兑换」。</p>
+    </section>`).join('');
+}
+
+function prizeCardHtml(base, prize, part) {
+  const need = Number(part.need) || 1;
+  const got = Math.min(Number(part.progress) || 0, need);
+  const pct = Math.round(got / need * 100);
+  const full = got >= need;
+  const src = esc(base) + '/' + esc(part.image);
+  const dots = Array.from({length: need}, (_, index) =>
+    '<i class="' + (index < got ? 'on' : '') + '"></i>').join('');
+  let tail;
+  if (part.redeemed) tail = '<span class="cz-done">已兑换</span>';
+  else if (full) tail = '<span class="cz-redeem">兑换</span>';
+  else tail = '<span class="cz-dots">' + dots + '</span>';
+  return '<button class="cz-card ' + (full ? 'full ' : '') + (part.redeemed ? 'redeemed' : '') + '" type="button"'
+    + ' data-prize="' + esc(prize.key) + '" data-part="' + esc(part.key) + '"'
+    + (part.redeemed ? ' disabled' : '') + '>'
+    + '<span class="cz-art">'
+    + '<span aria-hidden="true" style="display:block;padding:1.1rem;text-align:center;font-size:1.6rem">' + (full ? '★' : '☆') + '</span>'
+    + (got ? '' : '<span class="cz-lock"></span>')
+    + (part.redeemed ? '<span class="cz-seal">✓</span>' : '')
+    + '</span>'
+    + '<span class="cz-name">' + esc(part.name) + '</span>'
+    + tail
+    + '</button>';
+}
+
+function askConfirm(title, text, okText) {
+  return new Promise((resolve) => {
+    $('czConfirmTitle').textContent = title;
+    $('czConfirmText').textContent = text || '';
+    $('czConfirmOk').textContent = okText || '确定';
+    $('czConfirm').hidden = false;
+    coinUi.confirmResolve = resolve;
+  });
+}
+
+function settleConfirm(value) {
+  $('czConfirm').hidden = true;
+  if (coinUi.confirmResolve) coinUi.confirmResolve(value);
+  coinUi.confirmResolve = null;
+}
+
+async function handlePrizeClick(event) {
+  const card = event.target.closest('.cz-card');
+  if (!card || card.disabled || coinUi.busy) return;
+  const data = coinUi.rewards;
+  if (!data || data.available === false) return;
+  const prize = (data.prizes || []).find((item) => item.key === card.dataset.prize);
+  const part = prize && (prize.parts || []).find((item) => item.key === card.dataset.part);
+  if (!prize || !part) return;
+  const full = Number(part.progress) >= Number(part.need);
+  if (!full && Number(data.coins) <= 0) {
+    showToast('还没有硬币', '先完成今天的作业上传吧', '');
+    return;
+  }
+  const ok = full
+    ? await askConfirm('兑换「' + part.name + '」？', '点确认后老师会收到通知，这一款会盖上「已兑换」章。', '兑换')
+    : await askConfirm('把 1 枚硬币投进「' + part.name + '」？', '投进去就不能退了，攒满就能兑换。', '投 1 枚');
+  if (!ok) return;
+  coinUi.busy = true;
+  try {
+    const response = await fetch(coinApi(full ? '/redeem' : '/invest'), {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({prize: prize.key, part: part.key}),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(apiError(payload, '操作失败，请重试'));
+    await refreshRewards();
+    renderPrizeSheet();
+    if (full) {
+      showToast('已将兑换进度发送给老师', '老师收到后会安排发放奖品', '✓');
+      const after = (coinUi.rewards && coinUi.rewards.prizes || []).find((item) => item.key === prize.key);
+      if (payload.unlocked && after) {
+        showToast(prize.key === 'police' ? '🎉 集齐 8 款警车！' : '🎉 集齐 6 节车厢！',
+          prize.key === 'police' ? '已经可以合成巨型战车了' : '整列甜品火车连起来了', '✨');
+      }
+    }
+  } catch (error) {
+    showToast('操作失败', error.message || '请稍后再试', '');
+  } finally {
+    coinUi.busy = false;
+  }
+}
+
+if ($('coinPill')) $('coinPill').addEventListener('click', openPrizes);
+if ($('czClose')) $('czClose').addEventListener('click', () => { $('czMask').hidden = true; });
+if ($('czMask')) $('czMask').addEventListener('click', (event) => {
+  if (event.target === $('czMask')) $('czMask').hidden = true;
+});
+if ($('czBody')) $('czBody').addEventListener('click', handlePrizeClick);
+if ($('czConfirmCancel')) $('czConfirmCancel').addEventListener('click', () => settleConfirm(false));
+if ($('czConfirmOk')) $('czConfirmOk').addEventListener('click', () => settleConfirm(true));
+
+loadInfo();
+refreshRewards();
+
+</script>
+</body>
+</html>
